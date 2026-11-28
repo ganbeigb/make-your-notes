@@ -1307,7 +1307,7 @@ function formatPreviewModal() {
           <h2>${st.scope === 'one' ? '整齐排版' : '一键排版'}</h2>
           <div class="sub">AI 只重排格式（分行、分点、空行），不改内容；确认后才会写入，写入后可撤销</div>
         </div>
-        <div class="actions"><button class="btn sm ghost" data-act="close-modal">${icon('close')}</button></div>
+        <div class="actions"><button class="btn sm ghost" data-act="format-close">${icon('close')}</button></div>
       </div>
       <div class="panel-body">
         ${st.loading
@@ -1328,7 +1328,7 @@ function formatPreviewModal() {
           : ''}
         ${!st.loading && !count && !st.error ? '<div class="hint">没有需要调整的笔记，排版已经很整齐了。</div>' : ''}
         <div class="ask-actions">
-          <button class="btn" data-act="close-modal">取消</button>
+          <button class="btn" data-act="format-close">取消</button>
           ${!st.loading ? `<button class="btn ghost" data-act="format-ai">用 AI 再排一次</button>` : ''}
           ${!st.loading && count ? `<button class="btn primary" data-act="format-apply">应用排版（${count} 条）</button>` : ''}
         </div>
@@ -1356,6 +1356,7 @@ function runFormat(scope, itemId) {
     .filter((p) => p.after && p.after !== p.before);
   st.total = target.length;
   st.done = target.length;
+  st.back = ui.modal ? { ...ui.modal } : null;
   openModal('format');
 }
 
@@ -1370,7 +1371,8 @@ async function runFormatAI(scope, itemId) {
   st.itemId = itemId || '';
   st.done = 0;
   st.total = 0;
-  renderModal();
+  st.back = ui.modal ? { ...ui.modal } : null;
+  openModal('format');
 
   const sub = currentSubject();
   if (!sub) return toast('请先选择科目', 'err');
@@ -4191,6 +4193,14 @@ document.addEventListener('click', async (e) => {
       return runFormat('all');
     case 'format-one':
       return runFormat('one', el.dataset.id);
+    case 'format-close': {
+      const st = formatState();
+      const back = st.back;
+      st.back = null;
+      if (back && back.type === 'item' && back.id) return openModal('item', back.id);
+      if (back && back.type === 'slide' && back.id) return openModal('slide', back.id);
+      return closeModal();
+    }
     case 'format-ai':
       return runFormatAI(formatState().scope, formatState().itemId);
     case 'format-stop':
