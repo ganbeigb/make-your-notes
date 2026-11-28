@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.20 (123)';
+const APP_BUILD = 'v2.11.21 (124)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -75,9 +75,9 @@ const MATH_SUBSUP = new RegExp(
 
 /** 把带「强数学信号」的片段整体包成公式：含 = < > ^ _ \ 或 ∫∑∏∂√ 等 */
 function wrapMathRuns(text) {
-  const RUN = /[\\A-Za-z0-9πθαβγλμσφωΔ∂∞√∫∑∏∮|εζηικνξορτυχψΩΣΠΛΘΦΨ][A-Za-z0-9\s\\{}\[\]()|,;:+\-*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']*/g;
+  const RUN = /[\\A-Za-z0-9πθαβγλμσφωΔ∂∞√∫∑∏∮|εζηικνξορτυχψΩΣΠΛΘΦΨ−–⋅∙][A-Za-z0-9\s\\{}\[\]()|,;:+\-*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']*/g;
   const STRONG = /[=\^_\\<>≤≥≠≈±×÷∫∑∏∮∂√]/;
-  const MATHY = /^[\\A-Za-z0-9\s{}\[\]()|,;:+\-*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']+$/;
+  const MATHY = /^[\\A-Za-z0-9\s{}\[\]()|,;:+\-−–⋅∙*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']+$/;
   return text.replace(RUN, (raw) => {
     let t = raw;
     let lead = '';
@@ -94,6 +94,12 @@ function wrapMathRuns(text) {
     if (t.length < 3 || t.length > 90) return raw;
     if (!STRONG.test(t)) return raw;
     if (!MATHY.test(t)) return raw;
+    // 括号必须配平，否则交给后面的规则，别包成半个公式
+    const openBraces = (t.match(/\{/g) || []).length;
+    const closeBraces = (t.match(/\}/g) || []).length;
+    const openParens = (t.match(/\(/g) || []).length;
+    const closeParens = (t.match(/\)/g) || []).length;
+    if (openBraces !== closeBraces || openParens !== closeParens) return raw;
     // 纯英文单词 + 斜杠（and/or、km/h）不当作公式
     if (/^[A-Za-z]+(?:[\/][A-Za-z]+)+$/.test(t) && !/[dD][a-zA-Z]?/.test(t)) return raw;
     return lead + '$' + t + '$' + tail;
@@ -103,6 +109,7 @@ function wrapMathRuns(text) {
 function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
   if (!s) return s;
+  s = s.replace(/[\u2212\u2013]/g, '-');
   if (!/[A-Za-z0-9_\^\\\/=\<\>≤≥≠≈∫∑∏∮√∂∞πθαβγλμσφωΔ→←↔]/.test(s)) return s;
   // 落单的 $（模型偶尔只写一个）会让后面整段被当公式：奇数个时去掉最后一个
   const dollarCount = (s.match(/\$/g) || []).length;
@@ -434,7 +441,7 @@ function renderMath(text) {
     const explicitText = /\\(text|mbox|mathrm|operatorname)\s*\{/.test(expr);
     if (!looksLikeMath(expr, display) || (hasCJK && !explicitText)) {
       // 含中文的「$…$」多半是误配对：把 $ 去掉，中文照常显示，里面的裸公式单独渲染
-      if (hasCJK && !explicitText) {
+      if (hasCJK && !explicitText && !/^\s*\d/.test(expr)) {
         out += renderBareMath(expr);
       } else if (hasCJK && !/^\s*\d/.test(expr)) {
         out += esc(expr);
