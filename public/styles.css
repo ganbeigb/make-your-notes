@@ -1345,3 +1345,8 @@ html.allow-select body * {
   .format-panel .panel-body { padding: 14px 16px 20px; }
   .undo-bar { bottom: 14px; left: 12px; right: 12px; transform: none; }
 }
+
+/* 公式不被行内换行截断：整条公式保持一行，过长时横向滚动 */
+.katex { white-space: nowrap; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 1px 0; }
+.kcard .body, .item-body, .note-body, .pq-body { overflow-wrap: break-word; }
