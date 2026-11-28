@@ -2116,9 +2116,9 @@ function handleExportFormulas(req, res, url) {
       for (const it of groups.get(n)) {
         out.push('<div class="entry">');
         out.push('<div class="name">' + escHtml(it.name || '未命名') + '</div>');
-        out.push('<div class="fx">$' + escHtml(String(it.formula).trim()) + '$</div>');
+        out.push('<div class="fx">$' + escHtml(slashToFrac(String(it.formula).trim())) + '$</div>');
         const note = String(it.formulaNote || it.content || '').trim();
-        if (note) out.push('<div class="note">' + escHtml(note) + '</div>');
+        if (note) out.push('<div class="note">' + escHtml(fracifyMath(wrapBareMath(note))) + '</div>');
         out.push('</div>');
       }
     });

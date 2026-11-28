@@ -311,7 +311,8 @@ function renderMath(text) {
     if (!looksLikeMath(expr, display)) {
       // 判定不是公式：含中文的一律去掉 $ 定界符（多半是误配对的句子），
       // 纯数字/英文保留原样（可能是金额 $5 这种写法）
-      out += /[\u4e00-\u9fa5]/.test(expr) ? esc(expr) : esc(token);
+      // 含中文：一般是误配对的句子，去掉 $；但以数字开头的（$5 这类金额）保留原样
+      out += /[\u4e00-\u9fa5]/.test(expr) && !/^\s*\d/.test(expr) ? esc(expr) : esc(token);
       last = m.index + token.length;
       continue;
     }
