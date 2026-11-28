@@ -33,6 +33,8 @@ function nl2br(html) {
 /** 裸 LaTeX 补 $：模型偶尔把 x_0、\frac{a}{b} 直接写进正文，没有 $ 时 KaTeX 不接管 */
 const MATH_KEEP = /```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]{1,300}\$/g;
 const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
+/** 纯文本分式：1/a、1/(2n)、a/b、x/2 这类；跳过 URL、路径与日期（两侧还有 /） */
+const MATH_FRAC = /(?<![\w\/@.])(\d+(?:\.\d+)?|\([^()\/\n]{1,14}\)|[A-Za-z]\d*)\s*\/\s*(\d+(?:\.\d+)?|[A-Za-z]\d*|\([^()\/\n]{1,14}\))(?![\w\/])/g;
 const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
 const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
@@ -43,12 +45,13 @@ const MATH_SUBSUP = new RegExp(
 function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
   if (!s) return s;
-  if (s.indexOf('_') < 0 && s.indexOf('^') < 0 && s.indexOf('\\') < 0) return s;
+  if (s.indexOf('_') < 0 && s.indexOf('^') < 0 && s.indexOf('\\') < 0 && s.indexOf('/') < 0) return s;
   const keep = [];
   s = s.replace(MATH_KEEP, (m) => {
     keep.push(m);
     return '\u0000' + (keep.length - 1) + '\u0000';
   });
+  s = s.replace(MATH_FRAC, (m, num, den) => '$' + num + '/' + den + '$');
   s = s.replace(MATH_CMD, (m) => '$' + m + '$');
   s = s.replace(MATH_SUBSUP, (m) => '$' + m + '$');
   s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
