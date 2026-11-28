@@ -33,9 +33,12 @@ function nl2br(html) {
 /** 裸 LaTeX 补 $：模型偶尔把 x_0、\frac{a}{b} 直接写进正文，没有 $ 时 KaTeX 不接管 */
 const MATH_KEEP = /```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]{1,300}\$/g;
 const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
-const MATH_TERM = '[A-Za-z0-9]+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9]{1,6}))*';
+const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
+const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
-const MATH_SUBSUP = new RegExp('\\b[A-Za-z](?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9]{1,6}))+(?:' + MATH_REL + MATH_TERM + '){0,6}', 'g');
+const MATH_SUBSUP = new RegExp(
+  '\\b(?:' + MATH_FN + '|[A-Za-z0-9∞])(?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^!]{1,6}))+|\\b(?:' + MATH_FN + ')(?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^!]{1,6}))+(?:' + MATH_REL + MATH_TERM + '){0,6}'
+  + '|[∞π](?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^!]{1,6}))+', 'g');
 
 function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
@@ -269,7 +272,7 @@ function looksLikeMath(expr, display) {
   if (display) return true;
   if (t.length > 300) return false;
   if (/^\d+([.,]\d+)?$/.test(t)) return false;
-  const mathMark = /[\\^_{}=+\-*/<>()\[\]|,≤≥±×·÷∫∑√πθαβγλμσΔ]/.test(t);
+  const mathMark = /[\\^_{}=+\-*/<>()\[\]|,≤≥±×·÷∫∑√πθαβγλμσΔ∞→←↔≠≈∈⊂∪∩]/.test(t);
   // 含中文时，只有确实带数学符号（如 $\text{面积}=S$）才当公式，避免吞掉普通文字；
   // 不含中文时放宽：$(A,b)$、$x$ 这种极简写法也渲染
   if (/[\u4e00-\u9fa5]/.test(t)) return mathMark && /\\|\^|_|=/.test(t);
@@ -1317,7 +1320,7 @@ function practiceModal() {
             <details class="pq-ans"><summary>答案与解析</summary>
               <div class="pq-a">${renderMath(q.answer)}</div>
               <div class="pq-e">${q.explain ? renderMath(q.explain) : '（本题未给出解析）'}</div>
-              ${q.ref ? `<div class="pq-ref">对应知识点：${esc(q.ref)}</div>` : ''}
+              ${q.ref ? `<div class="pq-ref">对应知识点：${renderMath(q.ref)}</div>` : ''}
             </details>
           </div>`
           )

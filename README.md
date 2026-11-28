@@ -482,10 +482,11 @@ git push
 
 ## 更新记录
 
-完整历史（共 95 个版本，从 v1.0.0 到 v2.10.10）见 **[CHANGELOG.md](CHANGELOG.md)**；主版本只在新增独立页面时升，只有「开辟新能力类型」才走次版本，其余都记在修订号。
+完整历史（共 96 个版本，从 v1.0.0 到 v2.10.11）见 **[CHANGELOG.md](CHANGELOG.md)**；主版本只在新增独立页面时升，只有「开辟新能力类型」才走次版本，其余都记在修订号。
 
 最近几个版本：
 
+- **v2.10.11（versionCode 100）**：识别 `lim_{…}`、`1^∞`、`∞^0` 这类裸公式；练习题「对应知识点」也渲染公式。
 - **v2.10.10（versionCode 99）**：矩阵类公式不再被分式化切坏；`$(A,b)# Make Your Notes
 
 <img src="assets/icon-512.png" width="96" align="right" alt="Make Your Notes 图标" />
