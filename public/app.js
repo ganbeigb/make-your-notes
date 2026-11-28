@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.25 (128)';
+const APP_BUILD = 'v2.11.26 (129)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -342,7 +342,7 @@ function slashToFrac(expr, allowScriptFrac) {
       const numMatch = /\u0001([^\u0001]*)\u0001$/.exec(acc);
       const numerator = numMatch ? numMatch[1] : acc;
       const head = numMatch ? acc.slice(0, numMatch.index) : '';
-      acc = head + '\\frac{' + slashToFrac(numerator) + '}{' + slashToFrac(inner) + '}' + pre;
+      acc = head + '\\frac{' + slashToFrac(numerator, allowScriptFrac) + '}{' + slashToFrac(inner, allowScriptFrac) + '}' + pre;
       continue;
     }
     const mm = /^([^\u0001]*)\u0001([^\u0001]*)\u0001([^]*)$/.exec(seg);
@@ -352,7 +352,7 @@ function slashToFrac(expr, allowScriptFrac) {
     const numMatch = /\u0001([^\u0001]*)\u0001$/.exec(acc);
     const numerator = numMatch ? numMatch[1] : acc;
     const head = numMatch ? acc.slice(0, numMatch.index) : '';
-    acc = head + lead + '\\frac{' + slashToFrac(unwrapParens(numerator)) + '}{' + slashToFrac(unwrapParens(denRaw)) + '}' + slashToFrac(post);
+    acc = head + lead + '\\frac{' + slashToFrac(unwrapParens(numerator), allowScriptFrac) + '}{' + slashToFrac(unwrapParens(denRaw), allowScriptFrac) + '}' + slashToFrac(post, allowScriptFrac);
   }
   return acc.replace(/[\u0001\u0002]/g, '');
 }
@@ -360,15 +360,16 @@ function slashToFrac(expr, allowScriptFrac) {
 
 /** 只处理 $…$ / $$…$$ 里的内容 */
 function fracifyMath(text) {
+  const allowScript = subFracOn();
   const s = String(text == null ? '' : text);
   if (!s || s.indexOf('/') < 0) return s;
   return s.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]{1,400})\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g,
     (m, d, i, dd, ii) => {
       try {
-        if (d !== undefined) return '$$' + slashToFrac(d) + '$$';
-        if (i !== undefined) return '$' + slashToFrac(i) + '$';
-        if (dd !== undefined) return '\\[' + slashToFrac(dd) + '\\]';
-        return '\\(' + slashToFrac(ii) + '\\)';
+        if (d !== undefined) return '$$' + slashToFrac(d, allowScript) + '$$';
+        if (i !== undefined) return '$' + slashToFrac(i, allowScript) + '$';
+        if (dd !== undefined) return '\\[' + slashToFrac(dd, allowScript) + '\\]';
+        return '\\(' + slashToFrac(ii, allowScript) + '\\)';
       } catch (e) {
         return m;
       }
