@@ -2316,11 +2316,8 @@ const SHAPES = [
   }
 
 
-  /* 元件 / 连线 / 芯片：功能仍在完善，选中时提醒谨慎使用（每次打开画板各提示一次） */
-  const WARN_ONCE = new Set();
+  /* 元件 / 连线 / 芯片：功能仍在完善，每次点击都提醒谨慎使用 */
   function warnIncomplete(tool) {
-    if (WARN_ONCE.has(tool)) return;
-    WARN_ONCE.add(tool);
     const map = {
       symbol: '元件库还在完善：符号画法与引脚位置可能与教材略有差异，请对照课本使用',
       wire: '自动连线还在完善：复杂电路里走线可能不理想，必要时手动微调节点',
