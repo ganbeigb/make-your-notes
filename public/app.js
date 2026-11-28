@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.24 (127)';
+const APP_BUILD = 'v2.11.25 (128)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -489,6 +489,7 @@ function renderMath(text) {
 }
 
 const ICONS = {
+  back: '<path d="M15 19l-7-7 7-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   upload: '<path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   spark: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9L12 3z"/><path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8L18 16z"/>',
@@ -712,6 +713,7 @@ function renderTopbar() {
       <div class="meta">${decks.length} 个课件 · ${slides.length} 页 · ${pts} 个知识点</div>
     </div>
     <div class="mobile-actions">
+      ${ui.view === 'items' || ui.modal ? `<button class="btn nav-back" data-act="nav-back" aria-label="返回">${icon('back')}</button>` : ''}
       <select class="subject-select" id="m-subject" aria-label="切换科目">
         ${S.subjects
           .map((s) => `<option value="${s.id}" ${s.id === ui.subjectId ? 'selected' : ''}>${esc(s.name)}</option>`)
@@ -4351,6 +4353,10 @@ document.addEventListener('click', async (e) => {
       return finishOnboard(false);
     case 'onboard-finish':
       return finishOnboard(!S.settings.hasKey && !S.settings.mock);
+    case 'nav-back':
+      if (ui.modal) closeModal();
+      else history.back();
+      return;
     case 'reload-payload':
       location.href = 'app://reload-payload';
       return;
@@ -4641,7 +4647,8 @@ let edgeSwipe = null;
 document.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 1) return;
   const t = e.touches[0];
-  edgeSwipe = t.clientX <= 32 ? { x: t.clientX, y: t.clientY } : null;
+  // 最左边 24px 留给系统侧边栏/返回手势；从 24~140px 起滑才由我们处理
+  edgeSwipe = t.clientX >= 24 && t.clientX <= 140 ? { x: t.clientX, y: t.clientY } : null;
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
   if (!edgeSwipe) return;
