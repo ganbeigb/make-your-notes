@@ -2324,7 +2324,21 @@ const SHAPES = [
       chip: '自定义芯片还在完善：引脚编号与名称建议逐个核对',
     };
     const msg = map[tool];
-    if (msg) toast(msg);
+    if (!msg) return;
+    toast(msg);
+    try {
+      if (!root) return;
+      let bar = root.querySelector('.dw-warn');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'dw-warn';
+        root.appendChild(bar);
+      }
+      bar.textContent = msg;
+      bar.classList.add('show');
+      clearTimeout(bar._t);
+      bar._t = setTimeout(() => bar.classList.remove('show'), 2600);
+    } catch (e) {}
   }
 
   /* ---------------- 界面 ---------------- */
