@@ -1210,6 +1210,68 @@ function moreSheet() {
 
 /* ---------------- 一键排版 / 整齐排版 ---------------- */
 
+
+/**
+ * 本地排版（秒出、不联网）：
+ * 1) 归一空格与标点；
+ * 2) 按句号分段，段间空一行；
+ * 3) 段内按「，；、」软换行（每行不超过约 22 个字符，公式整块不拆）；
+ * 4) 以「①②…」「1.」开头的条目改成「- 」列表。
+ */
+function tidyNote(text) {
+  let s = String(text || '').replace(/\r\n/g, '\n').trim();
+  if (!s) return s;
+
+  // 已经是分行/分点的笔记不再动，避免越排越乱
+  if (/(^|\n)\s*([-•*]|\d+[.、])\s/.test(s) || (s.match(/\n/g) || []).length >= 2) return s;
+
+  const keep = [];
+  s = s.replace(/```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\$[^$\n]{1,300}\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g, (m) => {
+    keep.push(m);
+    return '\u0001' + (keep.length - 1) + '\u0001';
+  });
+
+  s = s.replace(/[ \t]+/g, ' ')
+    .replace(/ *([，。；：、！？]) */g, '$1')
+    .replace(/([，。；])\1+/g, '$1')
+    .trim();
+
+  const softWrap = (line, limit) => {
+    const pieces = line.split(/(?<=[，；、])/).map((x) => x.trim()).filter(Boolean);
+    const lines = [];
+    let cur = '';
+    for (const p of pieces) {
+      // 单个公式占位算 4 个字符宽度
+      const w = (x) => x.replace(/\u0001\d+\u0001/g, 'xxxx').length;
+      if (cur && w(cur) + w(p) > limit) {
+        lines.push(cur);
+        cur = p;
+      } else {
+        cur += p;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines.join('\n');
+  };
+
+  const paras = s.split(/(?<=[。！？!?])/).map((x) => x.trim()).filter(Boolean);
+  const out = [];
+
+  for (const p of paras) {
+    // 编号条目 → 列表
+    const enumerated = p.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|(?=\d+[.、]\s)/).map((x) => x.trim()).filter(Boolean);
+    if (enumerated.length >= 2) {
+      out.push(enumerated.map((x) => '- ' + x.replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, '').replace(/^\d+[.、]\s*/, '')).join('\n'));
+      continue;
+    }
+    out.push(softWrap(p, 22));
+  }
+
+  let result = out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  result = result.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[Number(i)]);
+  return result;
+}
+
 function formatState() {
   if (!ui.format) ui.format = { loading: false, done: 0, total: 0, proposals: [], error: '', scope: 'all', stopped: false };
   return ui.format;
@@ -1248,6 +1310,7 @@ function formatPreviewModal() {
         ${!st.loading && !count && !st.error ? '<div class="hint">没有需要调整的笔记，排版已经很整齐了。</div>' : ''}
         <div class="ask-actions">
           <button class="btn" data-act="close-modal">取消</button>
+          ${!st.loading ? `<button class="btn ghost" data-act="format-ai">用 AI 再排一次</button>` : ''}
           ${!st.loading && count ? `<button class="btn primary" data-act="format-apply">应用排版（${count} 条）</button>` : ''}
         </div>
       </div>
@@ -1255,13 +1318,36 @@ function formatPreviewModal() {
 }
 
 /** 逐批请求，累加提案 */
-async function runFormat(scope, itemId) {
+/** 本地即时排版：不联网，点完立刻出预览 */
+function runFormat(scope, itemId) {
+  const st = formatState();
+  const sub = currentSubject();
+  if (!sub) return toast('请先选择科目', 'err');
+  const target = scope === 'one'
+    ? S.items.filter((i) => i.id === itemId)
+    : S.items.filter((i) => i.subjectId === sub.id);
+  st.scope = scope;
+  st.itemId = itemId || '';
+  st.loading = false;
+  st.error = '';
+  st.stopped = false;
+  st.proposals = target
+    .map((it) => ({ id: it.id, before: String(it.content || ''), after: tidyNote(it.content) }))
+    .filter((p) => p.after && p.after !== p.before);
+  st.total = target.length;
+  st.done = target.length;
+  openModal('format');
+}
+
+/** 可选：让 AI 再排一次（慢，需要联网） */
+async function runFormatAI(scope, itemId) {
   const st = formatState();
   st.loading = true;
   st.stopped = false;
   st.error = '';
   st.proposals = [];
   st.scope = scope;
+  st.itemId = itemId || '';
   st.done = 0;
   st.total = 0;
   renderModal();
@@ -4085,6 +4171,8 @@ document.addEventListener('click', async (e) => {
       return runFormat('all');
     case 'format-one':
       return runFormat('one', el.dataset.id);
+    case 'format-ai':
+      return runFormatAI(formatState().scope, formatState().itemId);
     case 'format-stop':
       formatState().stopped = true;
       return;
