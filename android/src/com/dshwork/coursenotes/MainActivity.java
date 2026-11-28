@@ -102,10 +102,13 @@ public class MainActivity extends Activity {
         }
 
         try {
-            payloadVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            // 版本名 + 安装时间：同版本号重建的包也会重新解压网页资源（否则改动不生效）
+            payloadVersion = pi.versionName + "#" + pi.lastUpdateTime;
         } catch (Throwable ignored) {
         }
         if (payloadVersion == null || payloadVersion.isEmpty()) payloadVersion = "0";
+        android.util.Log.i(TAG, "payloadVersion = " + payloadVersion);
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#F4F1EA"));
@@ -212,7 +215,7 @@ public class MainActivity extends Activity {
         File vf = new File(payload, VERSION_FILE);
         if (!vf.isFile()) return true;
         try (InputStream in = new FileInputStream(vf)) {
-            byte[] b = new byte[32];
+            byte[] b = new byte[128];
             int n = in.read(b);
             return n <= 0 || !payloadVersion.equals(new String(b, 0, n).trim());
         } catch (Throwable t) {
