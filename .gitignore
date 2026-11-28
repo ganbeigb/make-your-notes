@@ -15,3 +15,5 @@ userdata/
 Thumbs.db
 .vscode/
 .idea/
+
+.cdp-profile/
