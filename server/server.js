@@ -1907,6 +1907,96 @@ async function handlePractice(req, res) {
   send(res, 200, { progress: out.progress, questions: out.questions });
 }
 
+
+/* ------------------------------------------------------------------ */
+/* 笔记排版：整科一键排版 / 单条整齐排版（AI 只重排格式，不改内容）      */
+/* ------------------------------------------------------------------ */
+
+async function handleFormatItems(req, res) {
+  const body = await readJson(req);
+  const db = store.get();
+  const oneId = String(body.itemId || '');
+  const subjectId = String(body.subjectId || '');
+  const offset = Math.max(0, Number(body.offset) || 0);
+  const limit = Math.max(1, Math.min(40, Number(body.limit) || 12));
+
+  let items;
+  if (oneId) {
+    const it = db.items.find((i) => i.id === oneId);
+    if (!it) return fail(res, 404, '笔记不存在');
+    items = [it];
+  } else {
+    const subject = db.subjects.find((x) => x.id === subjectId);
+    if (!subject) return fail(res, 404, '科目不存在');
+    items = db.items.filter((i) => i.subjectId === subjectId);
+  }
+  if (!items.length) return fail(res, 400, '没有可排版的笔记');
+
+  const st = store.get();
+  if (!store.getApiKey() && !st.settings.mock) return fail(res, 400, '还没有设置 API Key（设置里可先开演示模式）');
+
+  const slice = oneId ? items : items.slice(offset, offset + limit);
+  const proposals = [];
+  let usage = null;
+
+  // 每批 8 条，串行两批并发，控制长度
+  const batches = [];
+  for (let i = 0; i < slice.length; i += 8) batches.push(slice.slice(i, i + 8));
+  for (const batch of batches) {
+    try {
+      const r = await ds.formatNotes({
+        settings: st.settings,
+        apiKey: store.getApiKey(),
+        items: batch.map((it) => ({ id: it.id, name: it.name, content: it.content })),
+      });
+      for (const x of r.items) {
+        const before = String((batch.find((b) => b.id === x.id) || {}).content || '');
+        if (x.content && x.content !== before) proposals.push({ id: x.id, before, after: x.content });
+      }
+      if (r.usage) {
+        if (!usage) usage = { ...r.usage };
+        else {
+          usage.prompt = (usage.prompt || 0) + (r.usage.prompt || 0);
+          usage.completion = (usage.completion || 0) + (r.usage.completion || 0);
+          usage.cached = (usage.cached || 0) + (r.usage.cached || 0);
+          usage.tokens = (usage.tokens || 0) + (r.usage.tokens || 0);
+          usage.costCny = (usage.costCny || 0) + (r.usage.costCny || 0);
+        }
+      }
+    } catch (e) {
+      // 一批失败不影响其它批
+    }
+  }
+  if (usage && usage.tokens) store.addUsage(usage, { kind: 'format', subjectId: subjectId || undefined });
+
+  send(res, 200, {
+    proposals,
+    total: items.length,
+    offset,
+    done: oneId ? 1 : Math.min(items.length, offset + limit),
+  });
+}
+
+/** 批量写回（应用排版 / 撤销都用它） */
+async function handleApplyFormat(req, res) {
+  const body = await readJson(req);
+  const db = store.get();
+  const changes = Array.isArray(body.changes) ? body.changes : [];
+  if (!changes.length) return fail(res, 400, '没有要保存的内容');
+  let n = 0;
+  for (const c of changes.slice(0, 400)) {
+    const it = db.items.find((i) => i.id === String(c.id || ''));
+    if (!it) continue;
+    if (typeof c.content === 'string' && c.content.trim()) {
+      it.content = c.content.slice(0, 4000);
+      it.updatedAt = store.now();
+      n++;
+    }
+  }
+  store.save();
+  send(res, 200, { updated: n, state: publicState() });
+}
+
 async function handleExportNotesDoc(req, res) {
   const body = await readJson(req);
   const db = store.get();
@@ -2860,6 +2950,8 @@ async function route(req, res) {
   if (m === 'GET' && p === '/api/export-formulas') return handleExportFormulas(req, res, url);
   if (m === 'GET' && p === '/api/export-notes') return handleExportNotes(req, res, url);
   if (m === 'POST' && p === '/api/export-map') return handleExportMapPost(req, res);
+  if (m === 'POST' && p === '/api/items/format') return handleFormatItems(req, res);
+  if (m === 'POST' && p === '/api/items/apply-format') return handleApplyFormat(req, res);
   if (m === 'POST' && p === '/api/practice') return handlePractice(req, res);
   if (m === 'POST' && p === '/api/export-notes-doc') return handleExportNotesDoc(req, res);
   if (m === 'GET' && p === '/api/export-notes-doc') return handleExportNotesDocGet(req, res, url);

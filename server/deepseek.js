@@ -1388,8 +1388,68 @@ async function practiceSet({ settings, apiKey, subject, digest, extra, count }) 
   return { progress, questions: cleaned, usage: normalizeUsage(data.usage, settings, textModelOf(settings)) };
 }
 
+
+const FORMAT_SYSTEM = `你是笔记排版助手。用户会给你若干条课堂笔记（标题 + 正文），每条含 LaTeX 公式（用 $…$ 或 $$…$$ 包着）。
+你的任务**只重排格式，不改内容**：
+- 保留全部信息、术语、数值与公式，公式原样照抄，不要改写、不要补全、不要新增知识点；
+- 把长句拆成短句；每条要点单独一行，用「- 」开头；并列项之间不要挤在一行；
+- 段落之间空一行；去掉多余空格与重复标点；中文用全角标点；
+- 不要加任何解释、标题、序号前缀，也不要输出 Markdown 代码块。
+
+输出 JSON：{"items":[{"id":"原样返回传入的 id","content":"排版后的正文"}]}`;
+
+/** 只重排格式（不改内容），返回 [{id, content}] */
+async function formatNotes({ settings, apiKey, items }) {
+  if (settings.mock) {
+    return {
+      items: items.map((it) => ({
+        id: it.id,
+        content: String(it.content || '')
+          .replace(/\s+/g, ' ')
+          .replace(/；/g, '；\n- ')
+          .replace(/。\s*/g, '。\n\n')
+          .trim(),
+      })),
+      usage: { prompt: 0, completion: 0, cached: 0, tokens: 0, costCny: 0 },
+    };
+  }
+
+  const payload = {
+    model: textModelOf(settings),
+    messages: [
+      { role: 'system', content: FORMAT_SYSTEM },
+      {
+        role: 'user',
+        content: items
+          .map((it, i) => `#${i + 1} id=${it.id}\n标题：${it.name}\n正文：${String(it.content || '').slice(0, 1200)}`)
+          .join('\n\n'),
+      },
+    ],
+    response_format: { type: 'json_object' },
+    max_tokens: 4000,
+    temperature: 0.2,
+    stream: false,
+  };
+  applyReasoning(payload, settings);
+
+  const data = await chatJson(settings, apiKey, payload);
+  const parsed = parseJsonLoose(data?.choices?.[0]?.message?.content || '') || {};
+  const list = Array.isArray(parsed.items) ? parsed.items : [];
+  const byId = new Map();
+  for (const x of list) {
+    const id = str(x.id, 40);
+    const content = str(x.content, 4000).trim();
+    if (id && content) byId.set(id, content);
+  }
+  const out = items
+    .filter((it) => byId.has(it.id))
+    .map((it) => ({ id: it.id, content: byId.get(it.id) }));
+  return { items: out, usage: normalizeUsage(data.usage, settings, textModelOf(settings)) };
+}
+
 module.exports = {
   extractSlide,
+  formatNotes,
   practiceSet,
   organize,
   refine,

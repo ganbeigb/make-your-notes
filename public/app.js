@@ -799,6 +799,7 @@ function itemsView() {
              <button class="chipbtn" data-act="select-off">取消</button>`
           : `<button class="chipbtn" data-act="new-note">＋ 手动笔记</button>
              <button class="chipbtn" data-act="open-draw">✎ 画图</button>
+             <button class="chipbtn" data-act="format-all">⇤ 一键排版</button>
              <button class="chipbtn" data-act="select-on">选择</button>
              <button class="chipbtn" data-act="mm-subject">导图</button>`
       }
@@ -1113,6 +1114,7 @@ function renderModal() {
   } else if (ui.modal.type === 'criteria') box.innerHTML = criteriaModal();
   else if (ui.modal.type === 'usage') box.innerHTML = usageModal();
   else if (ui.modal.type === 'practice') box.innerHTML = practiceModal();
+  else if (ui.modal.type === 'format') box.innerHTML = formatPreviewModal();
   else if (ui.modal.type === 'onboard') box.innerHTML = onboardModal();
   else if (ui.modal.type === 'mindmap') {
     box.innerHTML = mindmapModal();
@@ -1204,6 +1206,120 @@ function moreSheet() {
     </div>`;
 }
 
+
+
+/* ---------------- 一键排版 / 整齐排版 ---------------- */
+
+function formatState() {
+  if (!ui.format) ui.format = { loading: false, done: 0, total: 0, proposals: [], error: '', scope: 'all', stopped: false };
+  return ui.format;
+}
+
+function formatPreviewModal() {
+  const st = formatState();
+  const list = st.proposals.slice(0, 6);
+  const count = st.proposals.length;
+  return `
+    <div class="panel format-panel">
+      <div class="panel-head">
+        <div>
+          <h2>${st.scope === 'one' ? '整齐排版' : '一键排版'}</h2>
+          <div class="sub">AI 只重排格式（分行、分点、空行），不改内容；确认后才会写入，写入后可撤销</div>
+        </div>
+        <div class="actions"><button class="btn sm ghost" data-act="close-modal">${icon('close')}</button></div>
+      </div>
+      <div class="panel-body">
+        ${st.loading
+          ? `<div class="fmt-progress"><div class="fmt-bar"><i style="width:${st.total ? Math.round((st.done / st.total) * 100) : 0}%"></i></div>
+             <div class="fmt-text">正在排版… ${st.done}/${st.total} 条</div>
+             <button class="btn" data-act="format-stop">停止</button></div>`
+          : ''}
+        ${st.error ? `<div class="hint" style="color:#a2453a">${esc(st.error)}</div>` : ''}
+        ${!st.loading && count
+          ? `<div class="hint">共 ${count} 条笔记的排版会变化，预览前 6 条：</div>
+             <div class="fmt-list">
+               ${list.map((p, i) => `
+                 <div class="fmt-item">
+                   <div class="fmt-before">${esc(String(p.before).slice(0, 120))}</div>
+                   <div class="fmt-after">${esc(String(p.after).slice(0, 200))}</div>
+                 </div>`).join('')}
+             </div>`
+          : ''}
+        ${!st.loading && !count && !st.error ? '<div class="hint">没有需要调整的笔记，排版已经很整齐了。</div>' : ''}
+        <div class="ask-actions">
+          <button class="btn" data-act="close-modal">取消</button>
+          ${!st.loading && count ? `<button class="btn primary" data-act="format-apply">应用排版（${count} 条）</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+/** 逐批请求，累加提案 */
+async function runFormat(scope, itemId) {
+  const st = formatState();
+  st.loading = true;
+  st.stopped = false;
+  st.error = '';
+  st.proposals = [];
+  st.scope = scope;
+  st.done = 0;
+  st.total = 0;
+  renderModal();
+
+  const sub = currentSubject();
+  if (!sub) return toast('请先选择科目', 'err');
+
+  try {
+    if (scope === 'one') {
+      const res = await api('/api/items/format', { itemId, limit: 1 });
+      st.proposals = res.proposals || [];
+      st.total = 1;
+      st.done = 1;
+    } else {
+      let offset = 0;
+      for (;;) {
+        if (st.stopped) break;
+        const res = await api('/api/items/format', { subjectId: sub.id, offset, limit: 12 });
+        st.total = res.total || st.total;
+        st.done = res.done || st.done;
+        st.proposals = st.proposals.concat(res.proposals || []);
+        renderModal();
+        if (!res.total || st.done >= res.total) break;
+        offset = res.done;
+      }
+    }
+  } catch (e) {
+    st.error = e.message || '排版失败';
+  } finally {
+    st.loading = false;
+    renderModal();
+  }
+}
+
+/** 写入（应用或撤销都用它） */
+async function applyFormatChanges(changes, label) {
+  if (!changes.length) return;
+  const prev = changes.map((c) => ({ id: c.id, content: c.before !== undefined ? c.before : '' })).filter((c) => c.content);
+  const res = await api('/api/items/apply-format', { changes: changes.map((c) => ({ id: c.id, content: c.content !== undefined ? c.content : c.after })) });
+  S = res.state;
+  closeModal();
+  render();
+  ui.lastFormat = { label, undo: prev };
+  toast(label + '，可点「撤销」', '');
+  showUndoBar();
+}
+
+function showUndoBar() {
+  const old = document.getElementById('undo-bar');
+  if (old) old.remove();
+  if (!ui.lastFormat) return;
+  const bar = document.createElement('div');
+  bar.id = 'undo-bar';
+  bar.className = 'undo-bar';
+  bar.innerHTML = `<span>${esc(ui.lastFormat.label)}</span><button data-act="format-undo">撤销</button><button data-act="undo-close">✕</button>`;
+  document.body.appendChild(bar);
+  setTimeout(() => { if (document.getElementById('undo-bar') === bar) bar.remove(); }, 15000);
+}
 
 /* ---------------- 练习题：推测进度 → 出题（结果在弹窗内看答案） ---------------- */
 
@@ -2763,6 +2879,7 @@ function itemModal(id) {
             : `<span class="hint">这条是手动笔记，没有关联的原页面</span>`
         }
         <span class="spacer"></span>
+        <button class="btn" data-act="format-one" data-id="${it.id}">⇤ 整齐排版</button>
         <button class="btn" data-act="edit-note" data-id="${it.id}">${icon('edit')} 手动编辑</button>
         <button class="btn" data-act="refine-item" data-id="${it.id}">${icon('spark')} AI 修改这条</button>
       </div>
@@ -3964,6 +4081,24 @@ document.addEventListener('click', async (e) => {
       return finishOnboard(false);
     case 'onboard-finish':
       return finishOnboard(!S.settings.hasKey && !S.settings.mock);
+    case 'format-all':
+      return runFormat('all');
+    case 'format-one':
+      return runFormat('one', el.dataset.id);
+    case 'format-stop':
+      formatState().stopped = true;
+      return;
+    case 'format-apply':
+      return applyFormatChanges(formatState().proposals, '已应用排版');
+    case 'format-undo': {
+      const last = ui.lastFormat;
+      ui.lastFormat = null;
+      const bar = document.getElementById('undo-bar');
+      if (bar) bar.remove();
+      if (last) return applyFormatChanges(last.undo, '已撤销排版');
+      return;
+    }
+    case 'undo-close': { const bar = document.getElementById('undo-bar'); if (bar) bar.remove(); return; }
     case 'open-practice':
       ui.practice = ui.practice || { loading: false, data: null, error: '' };
       return openModal('practice');

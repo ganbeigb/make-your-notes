@@ -1323,3 +1323,25 @@ html.allow-select body * {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ---------------- 统一排版 ---------------- */
+.format-panel { max-width: 720px; }
+.format-panel .panel-body { padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
+.fmt-progress { display: flex; flex-direction: column; gap: 8px; }
+.fmt-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.fmt-bar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.fmt-text { font-size: 13px; color: var(--muted); }
+.fmt-list { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow: auto; }
+.fmt-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.fmt-before { font-size: 12.5px; color: var(--muted); text-decoration: line-through; margin-bottom: 6px; }
+.fmt-after { font-size: 13.5px; white-space: pre-wrap; line-height: 1.7; }
+.undo-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 9999;
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px;
+  background: #2f5d4b; color: #fff; font-size: 13px; box-shadow: 0 12px 30px -12px rgba(0,0,0,.5);
+}
+.undo-bar button { border: 0; background: rgba(255,255,255,.18); color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+@media (max-width: 760px) {
+  .format-panel .panel-body { padding: 14px 16px 20px; }
+  .undo-bar { bottom: 14px; left: 12px; right: 12px; transform: none; }
+}
