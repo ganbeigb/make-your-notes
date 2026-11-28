@@ -44,7 +44,7 @@ function nl2br(html) {
 const MATH_KEEP = /```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]{1,300}\$/g;
 const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
 /** 纯文本分式：1/a、1/(2n)、a/b、x/2 这类；跳过 URL、路径与日期（两侧还有 /） */
-const MATH_FRAC = /(^|[^\w\/@.])(\d+(?:\.\d+)?|\([^()\/\n]{1,14}\)|[A-Za-z]\d*)\s*\/\s*(\d+(?:\.\d+)?|[A-Za-z]\d*|\([^()\/\n]{1,14}\))(?![\w\/])/g;
+const MATH_FRAC = /(^|[^\w\/@.])(\d+(?:\.\d+)?|\([^()\/\n]{1,14}\)|[A-Za-z]\d*)\s*\/\s*(\d+(?:\.\d+)?|[A-Za-z]\d*|\([^()\/\n]{1,14}\))(?![\w\/^_])/g;
 const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
 const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
@@ -284,7 +284,6 @@ function looksLikeMath(expr, display) {
   if (!t) return false;
   if (display) return true;
   if (t.length > 300) return false;
-  if (/^\d+([.,]\d+)?$/.test(t)) return false;
   const mathMark = /[\\^_{}=+\-*/<>()\[\]|,≤≥±×·÷∫∑√πθαβγλμσΔ∞→←↔≠≈∈⊂∪∩]/.test(t);
   // 含中文时，只有确实带数学符号（如 $\text{面积}=S$）才当公式，避免吞掉普通文字；
   // 不含中文时放宽：$(A,b)$、$x$ 这种极简写法也渲染
