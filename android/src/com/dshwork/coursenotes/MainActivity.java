@@ -175,6 +175,10 @@ public class MainActivity extends Activity {
             try {
                 int code = NodeRunner.startNode(new String[]{"node", entry.getAbsolutePath()});
                 log("Node 已退出（code " + code + "）");
+                if (!showedWeb) {
+                    dumpNodeLog();
+                    ui.post(this::showLogScreen);
+                }
             } catch (Throwable t) {
                 log("!! Node 启动失败：" + t);
                 ui.post(this::showLogScreen);

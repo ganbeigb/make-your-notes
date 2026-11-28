@@ -1,3 +1,13 @@
+/* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
+window.addEventListener('error', (e) => {
+  try {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#a2453a;color:#fff;' +
+      'padding:10px 12px;border-radius:10px;font:13px/1.6 monospace;white-space:pre-wrap;max-height:40vh;overflow:auto';
+    box.textContent = '脚本出错：' + (e.message || '') + '\n' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '');
+    document.body.appendChild(box);
+  } catch (_) {}
+});
 'use strict';
 
 /* ------------------------------------------------------------------ */
@@ -34,7 +44,7 @@ function nl2br(html) {
 const MATH_KEEP = /```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]{1,300}\$/g;
 const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
 /** 纯文本分式：1/a、1/(2n)、a/b、x/2 这类；跳过 URL、路径与日期（两侧还有 /） */
-const MATH_FRAC = /(?<![\w\/@.])(\d+(?:\.\d+)?|\([^()\/\n]{1,14}\)|[A-Za-z]\d*)\s*\/\s*(\d+(?:\.\d+)?|[A-Za-z]\d*|\([^()\/\n]{1,14}\))(?![\w\/])/g;
+const MATH_FRAC = /(^|[^\w\/@.])(\d+(?:\.\d+)?|\([^()\/\n]{1,14}\)|[A-Za-z]\d*)\s*\/\s*(\d+(?:\.\d+)?|[A-Za-z]\d*|\([^()\/\n]{1,14}\))(?![\w\/])/g;
 const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
 const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
@@ -51,7 +61,7 @@ function wrapBareMath(text) {
     keep.push(m);
     return '\u0000' + (keep.length - 1) + '\u0000';
   });
-  s = s.replace(MATH_FRAC, (m, num, den) => '$' + num + '/' + den + '$');
+  s = s.replace(MATH_FRAC, (m, lead, num, den) => lead + '$' + num + '/' + den + '$');
   s = s.replace(MATH_CMD, (m) => '$' + m + '$');
   s = s.replace(MATH_SUBSUP, (m) => '$' + m + '$');
   s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
@@ -1242,7 +1252,8 @@ function tidyNote(text, opts) {
   const clauses = [];
   const numbered = norm.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map((x) => x.trim()).filter(Boolean);
   const seed = numbered.length >= 2 ? numbered : [norm];
-  for (const sent of seed.flatMap((x) => x.split(/(?<=[。；！？])/))) {
+  const splitSentences = (str) => (str.match(/[^。；！？]*[。；！？]?/g) || []).filter((x) => x && x.trim());
+  for (const sent of seed.flatMap((x) => splitSentences(x))) {
     const t = sent.trim();
     if (!t) continue;
     if (t.length > 46) clauses.push(...t.split(/，/).map((x) => x.trim()).filter(Boolean));
