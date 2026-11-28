@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.23 (126)';
+const APP_BUILD = 'v2.11.24 (127)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -4553,6 +4553,108 @@ document.addEventListener('contextmenu', (e) => {
   e.preventDefault();
 });
 
+
+/* ------------------------------------------------------------------ */
+/* 导航历史：返回键 / 左缘右滑 → 回到上一个界面，而不是退出 App          */
+/* ------------------------------------------------------------------ */
+let navRestoring = false;
+let navLastSig = '';
+
+function navSnapshot() {
+  return {
+    view: ui.view || 'decks',
+    subjectId: ui.subjectId || null,
+    deckId: ui.deckId || null,
+    itemId: ui.itemId || null,
+    modal: ui.modal || null,
+    q: ui.q || '',
+    sort: ui.sort || 'page',
+  };
+}
+
+function navSig(s) {
+  const modalKey = s.modal ? (s.modal.type || '') + ':' + (s.modal.id || '') : '';
+  return [s.view, s.subjectId, s.deckId, s.itemId, modalKey, s.q, s.sort].join('|');
+}
+
+function navSync() {
+  if (navRestoring) return;
+  const snap = navSnapshot();
+  const sig = navSig(snap);
+  if (sig === navLastSig) return;
+  navLastSig = sig;
+  try {
+    history.pushState({ nav: snap }, '');
+  } catch (e) {}
+}
+
+function navApply(snap) {
+  navRestoring = true;
+  try {
+    if (snap) {
+      ui.view = snap.view || 'decks';
+      ui.subjectId = snap.subjectId || null;
+      ui.deckId = snap.deckId || null;
+      ui.itemId = snap.itemId || null;
+      ui.q = snap.q || '';
+      ui.sort = snap.sort || 'page';
+      ui.modal = snap.modal || null;
+      if (!ui.modal) {
+        ui.ask = null;
+        ui.mindmap = null;
+      }
+    }
+    navLastSig = navSig(navSnapshot());
+    render();
+    if (ui.modal) renderModal();
+  } finally {
+    navRestoring = false;
+  }
+}
+
+window.__appBack = function appBack() {
+  if (ui.modal) {
+    closeModal();
+    return true;
+  }
+  history.back();
+  return true;
+};
+
+const __origRenderModal = renderModal;
+renderModal = function patchedRenderModal() {
+  __origRenderModal.apply(null, arguments);
+  navSync();
+};
+
+const __origRender = render;
+render = function patchedRender() {
+  __origRender.apply(null, arguments);
+  navSync();
+};
+
+window.addEventListener('popstate', (e) => {
+  navApply(e.state && e.state.nav ? e.state.nav : null);
+});
+
+let edgeSwipe = null;
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 1) return;
+  const t = e.touches[0];
+  edgeSwipe = t.clientX <= 32 ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!edgeSwipe) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - edgeSwipe.x;
+  const dy = Math.abs(t.clientY - edgeSwipe.y);
+  edgeSwipe = null;
+  if (dx > 70 && dy < 60) {
+    if (ui.modal) closeModal();
+    else history.back();
+  }
+}, { passive: true });
+
 (async function boot() {
   try {
     await refresh();
@@ -4568,6 +4670,7 @@ document.addEventListener('contextmenu', (e) => {
     if (savedSort && ['page', 'importance', 'created', 'updated'].includes(savedSort)) ui.sort = savedSort;
   } catch {}
   lockPageZoom();
+  try { history.replaceState({ nav: navSnapshot() }, ''); } catch (e) {}
   render();
   ensurePolling();
   // 首次启动：走一遍使用引导（设置里标记后再也不弹）
