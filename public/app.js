@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.26 (129)';
+const APP_BUILD = 'v2.11.27 (130)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -305,6 +305,14 @@ function subFracOn() {
   }
 }
 
+
+/** 脚本（下标/上标）里的 / ：只把紧挨着的两个原子组成分式，比如 x→π/2 只切 π 和 2 */
+function scriptFrac(text) {
+  const atom = '(?:\\\\(?:[a-zA-Z]+)|\\d+(?:\\.\\d+)?|\\([^()]{1,20}\\)|[A-Za-z0-9πθαβγλμσφωΔ∂∞.]+)';
+  const re = new RegExp('(' + atom + ')\\s*\\/\\s*(' + atom + ')', 'g');
+  return String(text == null ? '' : text).replace(re, (m, num, den) => '\\frac{' + num + '}{' + den + '}');
+}
+
 function slashToFrac(expr, allowScriptFrac) {
   const s = String(expr == null ? '' : expr);
   if (!s.includes('/')) return s;
@@ -313,7 +321,7 @@ function slashToFrac(expr, allowScriptFrac) {
   const parts = splitTop(s);
   if (parts.length === 1) {
     // 只递归普通分组；_{...} / ^{...} 里保持原样（\lim_{x	o\pi/2} 的下标不该变成上下分式）
-    return s.replace(/([_^])?\{([^{}]*)\}/g, (m, op, inner) => ((op && !allowScriptFrac) ? m : (op ? op : '') + '{' + slashToFrac(inner, allowScriptFrac) + '}'));
+    return s.replace(/([_^])?\{([^{}]*)\}/g, (m, op, inner) => ((op && !allowScriptFrac) ? m : (op ? op : '') + '{' + (op ? scriptFrac(inner) : scriptFrac(slashToFrac(inner, allowScriptFrac))) + '}'));
   }
   for (let i = 1; i < parts.length; i++) {
     if (i === 1) {
