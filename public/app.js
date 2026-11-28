@@ -88,6 +88,12 @@ function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
   if (!s) return s;
   if (!/[A-Za-z0-9_\^\\\/=\<\>≤≥≠≈∫∑∏∮√∂∞πθαβγλμσφωΔ→←↔]/.test(s)) return s;
+  // 落单的 $（模型偶尔只写一个）会让后面整段被当公式：奇数个时去掉最后一个
+  const dollarCount = (s.match(/\$/g) || []).length;
+  if (dollarCount % 2 === 1) {
+    const at = s.lastIndexOf('$');
+    s = s.slice(0, at) + s.slice(at + 1);
+  }
 
   const keep = [];
   const restore = (str) => str
@@ -4356,6 +4362,9 @@ document.addEventListener('change', (e) => {
   }
   if (e.target.id === 'items-sort') {
     ui.sort = e.target.value || 'page';
+    try {
+      localStorage.setItem('mn.sort', ui.sort);
+    } catch {}
     renderContent();
     return;
   }
@@ -4446,6 +4455,8 @@ document.addEventListener('contextmenu', (e) => {
     const savedScale = Number(S.settings.uiScale) || Number(localStorage.getItem('mn.scale')) || 1;
     applyUiScale(savedScale);
     if (localStorage.getItem('mn.catView') === 'map') ui.catView = 'map';
+    const savedSort = localStorage.getItem('mn.sort');
+    if (savedSort && ['page', 'importance', 'created', 'updated'].includes(savedSort)) ui.sort = savedSort;
   } catch {}
   lockPageZoom();
   render();
