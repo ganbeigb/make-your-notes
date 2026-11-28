@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.21 (124)';
+const APP_BUILD = 'v2.11.22 (125)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -64,7 +64,7 @@ const MATH_ATOM = '(?:\\d+(?:\\.\\d+)?|\\([^()\\/\\n]{1,14}\\)|'
   + '[A-Za-z]{1,3}\\d*(?:\\^\\{?[^{}\\s]{1,6}\\}?)?'
   + '|[πθαβγλμσφωΔ∂∞√])';
 const MATH_FRAC = new RegExp('(^|[^\\w\\/@.→←↔{^_])(' + MATH_ATOM + ')\\s*\\/\\s*(' + MATH_ATOM + ')'
-  + '(?:\\s*\\/\\s*' + MATH_ATOM + ')*(?![\\w\\/^_.])', 'g');
+  + '(?:\\s*\\/\\s*' + MATH_ATOM + ')*(?![\\w\\/^_.])(?!\\s+[A-Za-z])', 'g');
 const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
 const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
@@ -110,6 +110,8 @@ function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
   if (!s) return s;
   s = s.replace(/[\u2212\u2013]/g, '-');
+  // 行首「- xxx」是列表符号，不是负号：去掉这个破折号
+  s = s.replace(/^([ \t]*)-[ \t]+/gm, '$1');
   if (!/[A-Za-z0-9_\^\\\/=\<\>≤≥≠≈∫∑∏∮√∂∞πθαβγλμσφωΔ→←↔]/.test(s)) return s;
   // 落单的 $（模型偶尔只写一个）会让后面整段被当公式：奇数个时去掉最后一个
   const dollarCount = (s.match(/\$/g) || []).length;
@@ -300,7 +302,8 @@ function slashToFrac(expr) {
   if (s.includes('&') || s.includes('\\\\') || /\\begin\{|\\end\{/.test(s)) return s;
   const parts = splitTop(s);
   if (parts.length === 1) {
-    return s.replace(/\{([^{}]*)\}/g, (m, inner) => '{' + slashToFrac(inner) + '}');
+    // 只递归普通分组；_{...} / ^{...} 里保持原样（\lim_{x	o\pi/2} 的下标不该变成上下分式）
+    return s.replace(/([_^])?\{([^{}]*)\}/g, (m, op, inner) => (op ? m : '{' + slashToFrac(inner) + '}'));
   }
   for (let i = 1; i < parts.length; i++) {
     if (i === 1) {
