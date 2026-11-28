@@ -2062,6 +2062,15 @@ const SHAPES = [
         it.x = b.cx + (it.x - b.cx) * f;
         it.y = b.cy + (it.y - b.cy) * f;
         it.k = Math.max(0.4, Math.min(4, (it.k || 1) * f));
+      } else if (it.type === 'image') {
+        const cx = it.x + it.w / 2;
+        const cy = it.y + it.h / 2;
+        const w = Math.max(24, it.w * f);
+        const h = Math.max(24, it.h * f);
+        it.x = b.cx + (cx - b.cx) * f - w / 2;
+        it.y = b.cy + (cy - b.cy) * f - h / 2;
+        it.w = w;
+        it.h = h;
       } else if (it.type === 'chip') {
         const cx = it.x + it.w / 2;
         const cy = it.y + it.h / 2;
@@ -2371,8 +2380,8 @@ const SHAPES = [
       '<button class="btn sm" data-act="zoom-in" title="放大">＋</button>' +
       '<button class="btn sm" data-act="reset" title="复位">复位</button>' +
       '<button class="btn sm ghost" data-act="rotate" title="整体旋转 90°">⟳</button>' +
-      '<button class="btn sm ghost" data-act="scale-up" title="放大选区">放大</button>' +
-      '<button class="btn sm ghost" data-act="scale-down" title="缩小选区">缩小</button>' +
+      '<button class="btn sm ghost" data-act="scale-up" title="把选中的内容放大">放大选区</button>' +
+      '<button class="btn sm ghost" data-act="scale-down" title="把选中的内容缩小">缩小选区</button>' +
       '<button class="btn sm ghost" data-act="dup" title="复制">⧉</button>' +
       '<button class="btn sm ghost" data-act="group" title="组合">组合</button>' +
       '<button class="btn sm ghost" data-act="ungroup" title="取消组合">拆开</button>' +
