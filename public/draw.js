@@ -1929,6 +1929,9 @@ const SHAPES = [
       return;
     }
     closeOverlays();
+    st.tool = 'shape';
+    syncTools();
+    updateHint();
     const box = document.createElement('div');
     box.className = 'dw-palette';
     box.dataset.kind = 'shapes';
@@ -1968,6 +1971,9 @@ const SHAPES = [
       return;
     }
     closeOverlays();
+    st.tool = 'symbol';
+    syncTools();
+    updateHint();
     const box = document.createElement('div');
     box.className = 'dw-palette';
     box.dataset.kind = 'symbols';
