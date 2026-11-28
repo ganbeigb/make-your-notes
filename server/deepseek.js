@@ -1392,26 +1392,79 @@ async function practiceSet({ settings, apiKey, subject, digest, extra, count }) 
 const FORMAT_SYSTEM = `你是课堂笔记排版助手。给你若干条笔记（标题 + 正文，正文里 LaTeX 公式用 $…$ 或 $$…$$ 包着）。
 你的任务**只重排结构与排版，不改内容、不改术语、不改数值、不改公式**。
 
+核心原则：**按「完整句子」分点，不要拆词，不要把一句话切成碎片。**
+
 排版要求（务必照做）：
-1. 按要点分行：一个要点一行，行首用「- 」。原来一句里用「；」并列的，拆成多条要点。
-2. 公式独立成行：凡是公式/算式，都单独占一行，用 $$…$$ 包起来（行内不要夹公式）。
-3. 公式不得拆断：一条公式必须完整出现在同一行，绝对不要插入换行。
-4. 文字叙述保持原意，可以断句、调整语序顺序，但不能增删知识点。
-5. 段与段之间空一行；不要输出标题、编号或解释。
+1. 一条要点 = 一句能独立读懂的话（一般 12 字以上）。严禁出现「函数」「在点」「处可导」这种三五个字的碎片行。
+2. 公式跟着它所在的句子走：句子里的公式就写成行内 $…$，不要把公式从句子中抽出来单独占一行。
+3. 只有「整行就是一个完整的等式/算式」时（例如定义式、结论式），才用 $$…$$ 单独成行。
+4. 一条公式必须完整出现在同一行，绝对不要在公式中间换行。
+5. 原文用「；」并列的几个条件，如果各自都是完整句子，才拆成多条要点；如果一个只是短语，就并进同一条要点。
+6. 不增删知识点、不改顺序、不加标题/编号/解释；段与段之间空一行。
 
 示例：
-输入：凑微分时 d(ax+b)=a dx，所以提出 dx 时必须乘 1/a；同理 d(x^n)=n x^{n-1}dx，系数 1/n 不能漏。
+输入：函数 y=f(x) 在点 x0 处可导，当且仅当左导数 f'-(x0) 与右导数 f'+(x0) 都存在且相等；可导必连续，但连续不一定可导（如 y=|x|）。
 输出：
-- 凑微分时，把 ax+b 看作整体
-$$d(ax+b)=a\\,dx$$
-- 所以提出 dx 时必须乘系数
-$$\\frac{1}{a}$$
-- 同理
-$$d(x^n)=n x^{n-1}\\,dx$$
-- 系数不能漏
-$$\\frac{1}{n}$$
+- 函数 y=f(x) 在点 $x_0$ 处可导，当且仅当左导数 $f'_-(x_0)$ 与右导数 $f'_+(x_0)$ 都存在且相等
+$$f'_-(x_0) = f'_+(x_0)$$
+- 可导必连续，但连续不一定可导（如 $y=|x|$，在 $x=0$ 处连续但不可导）
 
 只输出 JSON：{"items":[{"id":"原样返回的 id","content":"排版后的正文"}]}`;
+
+/** 把 AI 排版里「短碎片 + 独立公式行」重新拼回一句，避免排版过散 */
+function mergeFormatLines(text) {
+  const rawLines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const isMathLine = (l) => /^\$\$[\s\S]*\$\$\s*$/.test(l);
+  const isBullet = (l) => /^[-•*]\s/.test(l);
+  const bareOf = (l) => l.replace(/^[-•*]\s*/, '').trim();
+  const textLen = (s) => s.replace(/\$[^$]*\$/g, '').replace(/[\s\p{P}]/gu, '').length;
+  const DANGLING = /(如|即|为|有|且|或|的|在|与|当|若|则|对|把|将|是|等于|记作|其中|（|\(|，|,)$/;
+
+  // 第一遍：紧跟的公式行并回上一句（句子短，或以悬空词结尾时）
+  const pass1 = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i];
+    if (isMathLine(line)) { pass1.push(line); continue; }
+    let j = i + 1;
+    const maths = [];
+    while (j < rawLines.length && isMathLine(rawLines[j])) { maths.push(rawLines[j]); j++; }
+    const bare = bareOf(line);
+    if (maths.length && (textLen(bare) < 14 || DANGLING.test(bare))) {
+      const inline = maths.map((m) => '$' + m.replace(/^\$\$/, '').replace(/\$\$$/, '') + '$').join(' ');
+      pass1.push((isBullet(line) ? '- ' : '') + bare.replace(/[，,]$/, '') + ' ' + inline);
+      i = j - 1;
+      continue;
+    }
+    pass1.push(line);
+  }
+
+  // 第二遍：碎片要点（<10 字）与后一条合并，直到成为一句完整的话
+  const out = [];
+  for (let i = 0; i < pass1.length; i++) {
+    let line = pass1[i];
+    if (!isBullet(line)) { out.push(line); continue; }
+    let body = bareOf(line);
+    let j = i + 1;
+    while (j < pass1.length && isBullet(pass1[j]) && (textLen(body) < 10 || DANGLING.test(body) || /^(与|和|或|且|即|则|并|都|同时|以及|也|而|但)/.test(bareOf(pass1[j])))) {
+      const nxt = bareOf(pass1[j]);
+      body += (body.endsWith('$') && !/^[\s，。；：、]/.test(nxt) ? ' ' : '') + nxt;
+      j++;
+    }
+    out.push('- ' + body.replace(/[，,]$/, ''));
+    i = j - 1;
+  }
+
+  // 结尾若只剩几个字的碎片，并回上一条
+  for (let k = out.length - 1; k > 0; k--) {
+    if (!isBullet(out[k])) break;
+    const body = bareOf(out[k]);
+    if (textLen(body) >= 4) break;
+    out[k - 1] = out[k - 1].replace(/\s+$/, '') + (/[\u4e00-\u9fa5]$/.test(out[k - 1]) ? '' : ' ') + body;
+    out.pop();
+  }
+
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 /** 只重排格式（不改内容），返回 [{id, content}] */
 async function formatNotes({ settings, apiKey, items }) {
@@ -1419,11 +1472,13 @@ async function formatNotes({ settings, apiKey, items }) {
     return {
       items: items.map((it) => ({
         id: it.id,
-        content: String(it.content || '')
-          .replace(/\s+/g, ' ')
-          .replace(/；/g, '；\n- ')
-          .replace(/。\s*/g, '。\n\n')
-          .trim(),
+        content: mergeFormatLines(
+          String(it.content || '')
+            .replace(/\s+/g, ' ')
+            .replace(/；/g, '；\n- ')
+            .replace(/。\s*/g, '。\n\n')
+            .trim()
+        ),
       })),
       usage: { prompt: 0, completion: 0, cached: 0, tokens: 0, costCny: 0 },
     };
@@ -1458,7 +1513,7 @@ async function formatNotes({ settings, apiKey, items }) {
   }
   const out = items
     .filter((it) => byId.has(it.id))
-    .map((it) => ({ id: it.id, content: byId.get(it.id) }));
+    .map((it) => ({ id: it.id, content: mergeFormatLines(byId.get(it.id)) }));
   return { items: out, usage: normalizeUsage(data.usage, settings, textModelOf(settings)) };
 }
 
