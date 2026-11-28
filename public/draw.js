@@ -665,11 +665,6 @@
       } else if (it.type === 'chip') {
         g.push(chipHtml(it));
       }
-      if (it.note) {
-        const nb = bboxOf(it);
-        g.push('<text x="' + (nb.x + 2) + '" y="' + (nb.y + nb.h + 13) +
-          '" font-size="10.5" fill="#8a6d3b" font-family="PingFang SC, Microsoft YaHei, sans-serif">※ ' + esc(it.note) + '</text>');
-      }
       if (sel && !it.group) g.push(selBox(it));
       g.push('</g>');
     }
@@ -1538,29 +1533,6 @@
   }
 
 
-  /** 给选中的元件 / 连线 / 芯片写一条备注（显示在图下方） */
-  async function editNote() {
-    const sel = selectedItems();
-    if (!sel.length) return toast('先选中要备注的元件、连线或芯片', 'err');
-    const first = sel[0];
-    const cur = first.note || '';
-    const text = await askModal({
-      kind: 'input',
-      title: sel.length > 1 ? '备注（同时设置 ' + sel.length + ' 个）' : '备注',
-      placeholder: '例如：这一路是 3.3V 电源输入',
-      value: cur,
-    });
-    if (text == null) return;
-    const v = String(text).trim();
-    snapshot();
-    for (const it of sel) {
-      if (v) it.note = v;
-      else delete it.note;
-    }
-    render();
-    toast(v ? '备注已更新' : '备注已清除');
-  }
-
   async function addText() {
     const text = await askModal({ kind: 'input', title: '添加文字', placeholder: '输入内容', value: '' });
     if (!text) return;
@@ -2314,10 +2286,6 @@ const SHAPES = [
       else if (it.type === 'image') {
         parts.push('<image href="' + it.src + '" x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" preserveAspectRatio="xMidYMid meet"/>');
       }
-      if (it.note) {
-        const nb = bboxOf(it);
-        parts.push('<text x="' + (nb.x + 2) + '" y="' + (nb.y + nb.h + 13) + '" font-size="10.5" fill="#8a6d3b" font-family="PingFang SC, Microsoft YaHei, sans-serif">※ ' + esc(it.note) + '</text>');
-      }
     }
     parts.push('</svg>');
     return parts.join('');
@@ -2345,6 +2313,21 @@ const SHAPES = [
     } catch (e) {
       toast(e.message, 'err');
     }
+  }
+
+
+  /* 元件 / 连线 / 芯片：功能仍在完善，选中时提醒谨慎使用（每次打开画板各提示一次） */
+  const WARN_ONCE = new Set();
+  function warnIncomplete(tool) {
+    if (WARN_ONCE.has(tool)) return;
+    WARN_ONCE.add(tool);
+    const map = {
+      symbol: '元件库还在完善：符号画法与引脚位置可能与教材略有差异，请对照课本使用',
+      wire: '自动连线还在完善：复杂电路里走线可能不理想，必要时手动微调节点',
+      chip: '自定义芯片还在完善：引脚编号与名称建议逐个核对',
+    };
+    const msg = map[tool];
+    if (msg) toast(msg);
   }
 
   /* ---------------- 界面 ---------------- */
@@ -2382,7 +2365,6 @@ const SHAPES = [
       '<button class="btn sm ghost" data-act="dup" title="复制">⧉</button>' +
       '<button class="btn sm ghost" data-act="group" title="组合">组合</button>' +
       '<button class="btn sm ghost" data-act="ungroup" title="取消组合">拆开</button>' +
-      '<button class="btn sm ghost" data-act="note" title="给选中的元件/连线/芯片写备注">备注</button>' +
       '<button class="btn sm ghost" data-act="del" title="删除">🗑</button>' +
       '</div></div>'
     );
@@ -2494,6 +2476,7 @@ const SHAPES = [
           return;
         }
         if (t === 'symbol') {
+          warnIncomplete('symbol');
           openSymbols();
           return;
         }
@@ -2501,6 +2484,7 @@ const SHAPES = [
           st.tool = 'chip';
           syncTools();
           updateHint();
+          warnIncomplete('chip');
           toast('在画布上拖出一个矩形');
           return;
         }
@@ -2513,6 +2497,7 @@ const SHAPES = [
         st.tool = t;
         syncTools();
         updateHint();
+        if (t === 'wire') warnIncomplete('wire');
         return;
       }
       const act = e.target.closest('[data-act]')?.dataset.act;
@@ -2529,7 +2514,6 @@ const SHAPES = [
       else if (act === 'group') groupSel();
       else if (act === 'ungroup') ungroupSel();
       else if (act === 'dup') duplicateSel();
-      else if (act === 'note') editNote();
       else if (act === 'del') deleteSel();
       else if (act === 'save') save();
       else if (act === 'board-settings') openBoardSettings();
