@@ -1,5 +1,5 @@
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.16 (119)';
+const APP_BUILD = 'v2.11.17 (120)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -1216,7 +1216,6 @@ function phoneModal() {
         `
             : `<div class="empty" style="border:none;padding:30px 0">${icon('phone', 'icon')}<b>局域网访问已关闭</b><p>到设置里打开「允许手机访问」，再回到这里扫码。</p></div>`
         }
-        <div class="set-note">当前版本：${APP_BUILD}　·　网页资源已随安装更新</div>
         <div class="set-note">
           <b>手机上能做什么：</b>拍照或相册选图上传、看知识点、让 AI 改笔记，和电脑一样。<br>
           <b>打不开？</b>① 确认同一 WiFi；② 第一次运行 Windows 防火墙弹窗选「允许访问」；③ 公司/校园网常会隔离设备，换手机热点试试。<br>
@@ -3177,6 +3176,7 @@ function settingsModal() {
         <div class="actions"><button class="btn sm ghost" data-act="close-modal">${icon('close')}</button></div>
       </div>
       <div class="panel-body">
+        <div class="set-note" id="build-note">当前版本：${APP_BUILD}　·　排序记忆：${localStorage.getItem('mn.sort') || '未设置'}</div>
         <div class="field">
           <label>供应商</label>
           <div class="segmented" id="set-provider" data-level="${esc(prov)}">

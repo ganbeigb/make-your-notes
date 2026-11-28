@@ -2874,9 +2874,11 @@ function serveFile(res, filePath, cache) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('404 Not Found');
     }
+    const ext = path.extname(filePath).toLowerCase();
+    const isCode = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.webmanifest';
     res.writeHead(200, {
-      'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': cache || 'no-cache',
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': isCode ? 'no-store' : (cache || 'no-cache'),
     });
     res.end(buf);
   });
