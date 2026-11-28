@@ -2325,29 +2325,10 @@ const SHAPES = [
   }
 
 
-  /* 元件 / 连线 / 芯片：功能仍在完善，每次点击都提醒谨慎使用 */
+  /* 元件 / 连线 / 芯片：每次点击都提醒「功能尚未完善」 */
   function warnIncomplete(tool) {
-    const map = {
-      symbol: '元件库还在完善：符号画法与引脚位置可能与教材略有差异，请对照课本使用',
-      wire: '自动连线还在完善：复杂电路里走线可能不理想，必要时手动微调节点',
-      chip: '自定义芯片还在完善：引脚编号与名称建议逐个核对',
-    };
-    const msg = map[tool];
-    if (!msg) return;
-    toast(msg);
-    try {
-      if (!root) return;
-      let bar = root.querySelector('.dw-warn');
-      if (!bar) {
-        bar = document.createElement('div');
-        bar.className = 'dw-warn';
-        root.appendChild(bar);
-      }
-      bar.textContent = msg;
-      bar.classList.add('show');
-      clearTimeout(bar._t);
-      bar._t = setTimeout(() => bar.classList.remove('show'), 2600);
-    } catch (e) {}
+    const name = { symbol: '元件', wire: '连线', chip: '芯片' }[tool];
+    if (name) toast(name + '功能尚未完善，请谨慎使用');
   }
 
   /* ---------------- 界面 ---------------- */
@@ -2505,7 +2486,6 @@ const SHAPES = [
           syncTools();
           updateHint();
           warnIncomplete('chip');
-          toast('在画布上拖出一个矩形');
           return;
         }
         if (t === 'text') {
