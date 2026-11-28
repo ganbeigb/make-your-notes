@@ -2472,6 +2472,14 @@ const SHAPES = [
       const tool = e.target.closest('[data-tool]');
       if (tool) {
         const t = tool.dataset.tool;
+        // 切换工具前，先收起上一个工具打开的菜单；同一个工具再点一次则只收起
+        const opened = root.querySelector('.dw-palette');
+        if (opened) {
+          const kind = opened.dataset.kind;
+          const samePanel = (t === 'symbol' && kind === 'symbols') || (t === 'shape' && kind === 'shapes');
+          closeOverlays();
+          if (samePanel) return;
+        }
         if (t === 'shape') {
           openShapes();
           return;
