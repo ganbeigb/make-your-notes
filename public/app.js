@@ -1213,63 +1213,82 @@ function moreSheet() {
 
 /**
  * 本地排版（秒出、不联网）：
- * 1) 归一空格与标点；
- * 2) 按句号分段，段间空一行；
- * 3) 段内按「，；、」软换行（每行不超过约 22 个字符，公式整块不拆）；
- * 4) 以「①②…」「1.」开头的条目改成「- 」列表。
+ * 1) 先把正文里的裸 LaTeX（x^n、1/a、d(ax+b)）变成 $…$，交给渲染器；
+ * 2) 按「。；，」切成要点，每行约 22 字（手机窄屏友好），每条以「- 」开头；
+ * 3) 一条要点里只有公式（没有文字）时，公式单独占一行，用 $$…$$ 保证不被拆断；
+ * 4) 已经分好点的笔记跳过。
  */
-function tidyNote(text) {
+function tidyNote(text, opts) {
   let s = String(text || '').replace(/\r\n/g, '\n').trim();
   if (!s) return s;
+  if (/(^|\n)\s*[-•*]\s/.test(s)) return s; // 已经分点
+  const ownLine = !opts || opts.formulaOwnLine !== false;
 
-  // 已经是分行/分点的笔记不再动，避免越排越乱
-  if (/(^|\n)\s*([-•*]|\d+[.、])\s/.test(s) || (s.match(/\n/g) || []).length >= 2) return s;
+  const source = typeof wrapBareMath === 'function' ? wrapBareMath(s) : s;
 
   const keep = [];
-  s = s.replace(/```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\$[^$\n]{1,300}\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g, (m) => {
+  const masked = source.replace(/```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\$[^$\n]{1,300}\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g, (m) => {
     keep.push(m);
     return '\u0001' + (keep.length - 1) + '\u0001';
   });
 
-  s = s.replace(/[ \t]+/g, ' ')
+  const norm = masked
+    .replace(/[ \t]+/g, ' ')
     .replace(/ *([，。；：、！？]) */g, '$1')
     .replace(/([，。；])\1+/g, '$1')
     .trim();
 
-  const softWrap = (line, limit) => {
-    const pieces = line.split(/(?<=[，；、])/).map((x) => x.trim()).filter(Boolean);
-    const lines = [];
-    let cur = '';
-    for (const p of pieces) {
-      // 单个公式占位算 4 个字符宽度
-      const w = (x) => x.replace(/\u0001\d+\u0001/g, 'xxxx').length;
-      if (cur && w(cur) + w(p) > limit) {
-        lines.push(cur);
-        cur = p;
-      } else {
-        cur += p;
-      }
-    }
-    if (cur) lines.push(cur);
-    return lines.join('\n');
-  };
-
-  const paras = s.split(/(?<=[。！？!?])/).map((x) => x.trim()).filter(Boolean);
-  const out = [];
-
-  for (const p of paras) {
-    // 编号条目 → 列表
-    const enumerated = p.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])|(?=\d+[.、]\s)/).map((x) => x.trim()).filter(Boolean);
-    if (enumerated.length >= 2) {
-      out.push(enumerated.map((x) => '- ' + x.replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, '').replace(/^\d+[.、]\s*/, '')).join('\n'));
-      continue;
-    }
-    out.push(softWrap(p, 22));
+  // 切成要点：编号 → 句号/分号 → 逗号
+  const clauses = [];
+  const numbered = norm.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map((x) => x.trim()).filter(Boolean);
+  const seed = numbered.length >= 2 ? numbered : [norm];
+  for (const sent of seed.flatMap((x) => x.split(/(?<=[。；！？])/))) {
+    const t = sent.trim();
+    if (!t) continue;
+    if (t.length > 46) clauses.push(...t.split(/，/).map((x) => x.trim()).filter(Boolean));
+    else clauses.push(t);
   }
 
-  let result = out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
-  result = result.replace(/\u0001(\d+)\u0001/g, (_, i) => keep[Number(i)]);
-  return result;
+  // 合并过短的碎片（例如「时，有」）
+  const merged = [];
+  for (const c of clauses) {
+    const w = c.replace(/\u0001\d+\u0001/g, 'xxxx').length;
+    if (merged.length && w <= 5) merged[merged.length - 1] += c;
+    else merged.push(c);
+  }
+
+  const out = [];
+  for (const c of merged) {
+    const clean = c.replace(/[，。；：、！？]+$/g, '').trim();
+    if (!clean) continue;
+    const withoutMath = clean.replace(/\u0001\d+\u0001/g, '').replace(/[\s，。；：、]/g, '');
+    const isMathOnly = withoutMath.length === 0 && /\u0001\d+\u0001/.test(clean);
+    if (isMathOnly) {
+      // 纯公式 → 独立成行，用 $$…$$ 显示
+      const expr = clean.replace(/\u0001(\d+)\u0001/g, (_, i) => {
+        const raw = keep[Number(i)];
+        return raw.startsWith('$$') ? raw.slice(2, -2) : raw.startsWith('$') ? raw.slice(1, -1) : raw;
+      });
+      out.push('$$' + expr + '$$');
+      continue;
+    }
+    if (ownLine) {
+      const maths = clean.match(/\u0001\d+\u0001/g) || [];
+      if (maths.length) {
+        const textOnly = clean.replace(/\u0001\d+\u0001/g, '').replace(/\s*[，。；：、]\s*$/, '').trim();
+        if (textOnly) out.push('- ' + textOnly);
+        for (const m of maths) {
+          const raw = keep[Number(m.replace(/\u0001/g, ''))];
+          out.push(raw.startsWith('$$') ? raw : raw.startsWith('$') ? '$$' + raw.slice(1, -1) + '$$' : '$$' + raw + '$$');
+        }
+        continue;
+      }
+    }
+    out.push('- ' + clean.replace(/[。；]$/, ''));
+  }
+
+  const restored = out.join('\n').replace(/\u0001(\d+)\u0001/g, (_, i) => keep[Number(i)]);
+  return restored.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function formatState() {
@@ -1318,11 +1337,12 @@ function formatPreviewModal() {
 }
 
 /** 逐批请求，累加提案 */
-/** 本地即时排版：不联网，点完立刻出预览 */
+/** 一键排版：配了 API Key 就用 AI 结构化重排；否则用本地规则秒出 */
 function runFormat(scope, itemId) {
   const st = formatState();
   const sub = currentSubject();
   if (!sub) return toast('请先选择科目', 'err');
+  if (S.settings.hasKey || S.settings.mock) return runFormatAI(scope, itemId);
   const target = scope === 'one'
     ? S.items.filter((i) => i.id === itemId)
     : S.items.filter((i) => i.subjectId === sub.id);
