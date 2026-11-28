@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.19 (122)';
+const APP_BUILD = 'v2.11.20 (123)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -368,6 +368,39 @@ function looksLikeMath(expr, display) {
   return true;
 }
 
+
+/** 渲染单个公式片段；失败就原样显示 */
+function renderOneMath(expr, display) {
+  try {
+    const html = window.katex.renderToString(slashToFrac(String(expr)), {
+      displayMode: !!display,
+      throwOnError: false,
+      strict: false,
+    });
+    return /katex-error/.test(html) ? nl2br(esc(String(expr).trim())) : html;
+  } catch (e) {
+    return nl2br(esc(String(expr).trim()));
+  }
+}
+
+/** 把一段可能混了中文的文本，按「中文当文本 + 裸公式渲染」的方式输出 */
+function renderBareMath(text) {
+  const src = String(text == null ? '' : text);
+  if (!window.katex) return nl2br(esc(src));
+  const wrapped = wrapMathRuns(src);
+  const re = /\$([^$\n]{1,400})\$/g;
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = re.exec(wrapped))) {
+    out += nl2br(esc(wrapped.slice(last, m.index)));
+    out += renderOneMath(m[1], false);
+    last = m.index + m[0].length;
+  }
+  out += nl2br(esc(wrapped.slice(last)));
+  return out;
+}
+
 function renderMath(text) {
   const wrapped = wrapBareMath(text);
   if (!window.katex) return nl2br(esc(wrapped));
@@ -397,11 +430,17 @@ function renderMath(text) {
     } else {
       expr = token.slice(1, -1);
     }
-    if (!looksLikeMath(expr, display)) {
-      // 判定不是公式：含中文的一律去掉 $ 定界符（多半是误配对的句子），
-      // 纯数字/英文保留原样（可能是金额 $5 这种写法）
-      // 含中文：一般是误配对的句子，去掉 $；但以数字开头的（$5 这类金额）保留原样
-      out += /[\u4e00-\u9fa5]/.test(expr) && !/^\s*\d/.test(expr) ? esc(expr) : esc(token);
+    const hasCJK = /[\u4e00-\u9fa5]/.test(expr);
+    const explicitText = /\\(text|mbox|mathrm|operatorname)\s*\{/.test(expr);
+    if (!looksLikeMath(expr, display) || (hasCJK && !explicitText)) {
+      // 含中文的「$…$」多半是误配对：把 $ 去掉，中文照常显示，里面的裸公式单独渲染
+      if (hasCJK && !explicitText) {
+        out += renderBareMath(expr);
+      } else if (hasCJK && !/^\s*\d/.test(expr)) {
+        out += esc(expr);
+      } else {
+        out += esc(token);
+      }
       last = m.index + token.length;
       continue;
     }
@@ -413,13 +452,13 @@ function renderMath(text) {
       });
       // KaTeX 渲染失败时会塞一个红色的 katex-error；这时宁可显示原始写法，也别显示报错
       if (/katex-error/.test(rendered)) {
-        // 公式本身不合法：显示去掉定界符的原文，不留灰底源码、不递归
-        out += nl2br(esc(String(expr || '').trim()));
+        // 公式本身不合法：拆开按「文本 + 裸公式」重排，别整段放弃
+        out += renderBareMath(expr);
       } else {
         out += rendered;
       }
     } catch {
-      out += nl2br(esc(String(expr || '').trim()));
+      out += renderBareMath(expr);
     }
     last = m.index + token.length;
   }
