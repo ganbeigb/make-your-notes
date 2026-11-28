@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.27 (130)';
+const APP_BUILD = 'v2.11.28 (131)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -722,7 +722,6 @@ function renderTopbar() {
       <div class="meta">${decks.length} 个课件 · ${slides.length} 页 · ${pts} 个知识点</div>
     </div>
     <div class="mobile-actions">
-      ${ui.view === 'items' || ui.modal ? `<button class="btn nav-back" data-act="nav-back" aria-label="返回">${icon('back')}</button>` : ''}
       <select class="subject-select" id="m-subject" aria-label="切换科目">
         ${S.subjects
           .map((s) => `<option value="${s.id}" ${s.id === ui.subjectId ? 'selected' : ''}>${esc(s.name)}</option>`)
@@ -1965,7 +1964,9 @@ function svgFigure(svg, note) {
   return [
     '<figure class="figure">',
     '<div class="figure-box">' + clean + '</div>',
-    '<figcaption>' + esc(note || 'AI 生成的示意图，细节请对照正文核对') + '</figcaption>',
+    '<figcaption>' + esc(note || 'AI 生成的示意图，细节请对照正文核对') +
+      '<span class="figure-warn">AI 配图使用 SVG 画图，有一定概率不够准确或者错误，请以正文与课本为准</span>' +
+      '</figcaption>',
     '</figure>',
   ].join('');
 }

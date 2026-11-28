@@ -1350,3 +1350,6 @@ html.allow-select body * {
 .katex { white-space: nowrap; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 1px 0; }
 .kcard .body, .item-body, .note-body, .pq-body { overflow-wrap: break-word; }
+
+/* AI 配图（SVG）免责提示 */
+.figure-warn { display: block; margin-top: 3px; font-size: 11px; color: #a07a3a; line-height: 1.45; }

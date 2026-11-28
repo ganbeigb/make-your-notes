@@ -655,12 +655,20 @@
       } else if (it.type === 'text') {
         g.push('<text x="' + it.x + '" y="' + it.y + '" font-size="' + (it.size || 14) +
           '" fill="' + (it.color || '#243029') + '" font-family="PingFang SC, Microsoft YaHei, sans-serif">' + esc(it.text) + '</text>');
+      } else if (it.type === 'image') {
+        g.push('<image href="' + it.src + '" x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h +
+          '" preserveAspectRatio="xMidYMid meet" style="pointer-events:none"/>');
       } else if (it.type === 'shape') {
         g.push(shapeHtml(it));
       } else if (it.type === 'symbol') {
         g.push('<use href="#' + it.symId + '" transform="translate(' + it.x + ',' + it.y + ') rotate(' + (it.rot || 0) + ') scale(' + (it.k || 1) + ')"/>');
       } else if (it.type === 'chip') {
         g.push(chipHtml(it));
+      }
+      if (it.note) {
+        const nb = bboxOf(it);
+        g.push('<text x="' + (nb.x + 2) + '" y="' + (nb.y + nb.h + 13) +
+          '" font-size="10.5" fill="#8a6d3b" font-family="PingFang SC, Microsoft YaHei, sans-serif">※ ' + esc(it.note) + '</text>');
       }
       if (sel && !it.group) g.push(selBox(it));
       g.push('</g>');
@@ -729,6 +737,7 @@
 
   /** 线、画笔在最底层，文字中间，元件和芯片在最上层，避免导线盖住器件 */
   function rank(it) {
+    if (it.type === 'image') return -1;
     if (it.type === 'stroke' || it.type === 'wire') return 0;
     if (it.type === 'shape') return 2;
     if (it.type === 'text') return 1;
@@ -825,6 +834,7 @@
       return { x: x1 - 12 * k, y: y1 - 12 * k, w: x2 - x1 + 24 * k, h: y2 - y1 + 24 * k };
     }
     if (it.type === 'chip') return { x: it.x - 6, y: it.y - 6, w: it.w + 12, h: it.h + 12 };
+    if (it.type === 'image') return { x: it.x, y: it.y, w: it.w || 100, h: it.h || 100 };
     if (it.type === 'shape') {
       const x = Math.min(it.x, it.x + it.w);
       const y = Math.min(it.y, it.y + it.h);
@@ -1028,6 +1038,11 @@
     }
 
     const p = toWorld(e);
+
+    if (st.tool === 'image') {
+      importImageAt(p);
+      return;
+    }
 
     if (st.tool === 'pen') {
       snapshot();
@@ -1479,6 +1494,73 @@
   }
 
   /* ---------------- 工具动作 ---------------- */
+
+  /** 导入一张图片，放到点按位置（作为底图/插图，可拖动缩放） */
+  function importImageAt(at) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', () => {
+      const f = input.files && input.files[0];
+      input.remove();
+      if (!f) return;
+      if (f.size > 12 * 1024 * 1024) return toast('图片超过 12MB，请先压缩', 'err');
+      const reader = new FileReader();
+      reader.onload = () => {
+        const src = String(reader.result || '');
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 420;
+          const k = Math.min(1, maxW / Math.max(1, img.width));
+          const w = Math.max(40, Math.round(img.width * k));
+          const h = Math.max(40, Math.round(img.height * k));
+          snapshot();
+          st.items.push({
+            id: uid(),
+            type: 'image',
+            x: Math.round(at.x - w / 2),
+            y: Math.round(at.y - h / 2),
+            w, h, src,
+          });
+          st.tool = 'select';
+          syncTools();
+          render();
+          toast('已插入图片，可拖动调整位置');
+        };
+        img.onerror = () => toast('这张图片读不出来', 'err');
+        img.src = src;
+      };
+      reader.readAsDataURL(f);
+    });
+    input.click();
+  }
+
+
+  /** 给选中的元件 / 连线 / 芯片写一条备注（显示在图下方） */
+  async function editNote() {
+    const sel = selectedItems();
+    if (!sel.length) return toast('先选中要备注的元件、连线或芯片', 'err');
+    const first = sel[0];
+    const cur = first.note || '';
+    const text = await askModal({
+      kind: 'input',
+      title: sel.length > 1 ? '备注（同时设置 ' + sel.length + ' 个）' : '备注',
+      placeholder: '例如：这一路是 3.3V 电源输入',
+      value: cur,
+    });
+    if (text == null) return;
+    const v = String(text).trim();
+    snapshot();
+    for (const it of sel) {
+      if (v) it.note = v;
+      else delete it.note;
+    }
+    render();
+    toast(v ? '备注已更新' : '备注已清除');
+  }
+
   async function addText() {
     const text = await askModal({ kind: 'input', title: '添加文字', placeholder: '输入内容', value: '' });
     if (!text) return;
@@ -2229,6 +2311,13 @@ const SHAPES = [
         if (!window.SYMBOL_DEFS) parts.push('');
         parts.push('<use href="#' + it.symId + '" transform="translate(' + it.x + ',' + it.y + ') rotate(' + (it.rot || 0) + ') scale(' + (it.k || 1) + ')"/>');
       } else if (it.type === 'chip') parts.push(chipHtml(it));
+      else if (it.type === 'image') {
+        parts.push('<image href="' + it.src + '" x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" preserveAspectRatio="xMidYMid meet"/>');
+      }
+      if (it.note) {
+        const nb = bboxOf(it);
+        parts.push('<text x="' + (nb.x + 2) + '" y="' + (nb.y + nb.h + 13) + '" font-size="10.5" fill="#8a6d3b" font-family="PingFang SC, Microsoft YaHei, sans-serif">※ ' + esc(it.note) + '</text>');
+      }
     }
     parts.push('</svg>');
     return parts.join('');
@@ -2264,6 +2353,7 @@ const SHAPES = [
       ['select', '选择'],
       ['pen', '画笔'],
       ['text', '文字'],
+      ['image', '图片'],
       ['shape', '图形'],
       ['symbol', '元件'],
       ['wire', '连线'],
@@ -2292,6 +2382,7 @@ const SHAPES = [
       '<button class="btn sm ghost" data-act="dup" title="复制">⧉</button>' +
       '<button class="btn sm ghost" data-act="group" title="组合">组合</button>' +
       '<button class="btn sm ghost" data-act="ungroup" title="取消组合">拆开</button>' +
+      '<button class="btn sm ghost" data-act="note" title="给选中的元件/连线/芯片写备注">备注</button>' +
       '<button class="btn sm ghost" data-act="del" title="删除">🗑</button>' +
       '</div></div>'
     );
@@ -2438,6 +2529,7 @@ const SHAPES = [
       else if (act === 'group') groupSel();
       else if (act === 'ungroup') ungroupSel();
       else if (act === 'dup') duplicateSel();
+      else if (act === 'note') editNote();
       else if (act === 'del') deleteSel();
       else if (act === 'save') save();
       else if (act === 'board-settings') openBoardSettings();
@@ -2485,6 +2577,7 @@ const SHAPES = [
       text: '点击画布添加文字',
       chip: '在画布上拖出一个矩形，然后在边框上点一下加引脚（可改编号/名称）',
       shape: '按住拖动绘制图形（矩形 / 圆形 / 直线），左下角可改颜色粗细透明度',
+      image: '点击画布任意位置，选一张图片插入（会作为底图，可拖动）',
     };
     hint.textContent = map[st.tool] || '选择工具：元件 / 连线 / 芯片';
   }
