@@ -237,6 +237,7 @@ function publicState() {
       autoExtract: db.settings.autoExtract,
       onboarded: !!db.settings.onboarded,
       sortMode: db.settings.sortMode || 'page',
+      subFrac: !!db.settings.subFrac,
       autoOrganize: !!db.settings.autoOrganize,
       mock: !!db.settings.mock,
       allowLan: !!db.settings.allowLan,
@@ -624,6 +625,7 @@ async function handleSettings(req, res) {
   if (typeof body.mock === 'boolean') db.settings.mock = body.mock;
   if (typeof body.allowLan === 'boolean') db.settings.allowLan = body.allowLan;
   if (typeof body.onboarded === 'boolean') db.settings.onboarded = body.onboarded;
+  if (typeof body.subFrac === 'boolean') db.settings.subFrac = body.subFrac;
   if (typeof body.sortMode === 'string' && ['page', 'importance', 'created', 'updated'].includes(body.sortMode)) {
     db.settings.sortMode = body.sortMode;
   }

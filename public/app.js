@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.22 (125)';
+const APP_BUILD = 'v2.11.23 (126)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -295,7 +295,17 @@ function unwrapParens(s) {
   return t;
 }
 
-function slashToFrac(expr) {
+
+/** 下标里的 / 是否也转上下分式（设置项） */
+function subFracOn() {
+  try {
+    return !!(S && S.settings && S.settings.subFrac);
+  } catch {
+    return false;
+  }
+}
+
+function slashToFrac(expr, allowScriptFrac) {
   const s = String(expr == null ? '' : expr);
   if (!s.includes('/')) return s;
   // 矩阵/对齐环境里的 / 不能乱切（& 和 \\ 是列分隔，\begin 里还有嵌套组）
@@ -303,7 +313,7 @@ function slashToFrac(expr) {
   const parts = splitTop(s);
   if (parts.length === 1) {
     // 只递归普通分组；_{...} / ^{...} 里保持原样（\lim_{x	o\pi/2} 的下标不该变成上下分式）
-    return s.replace(/([_^])?\{([^{}]*)\}/g, (m, op, inner) => (op ? m : '{' + slashToFrac(inner) + '}'));
+    return s.replace(/([_^])?\{([^{}]*)\}/g, (m, op, inner) => ((op && !allowScriptFrac) ? m : (op ? op : '') + '{' + slashToFrac(inner, allowScriptFrac) + '}'));
   }
   for (let i = 1; i < parts.length; i++) {
     if (i === 1) {
@@ -382,7 +392,7 @@ function looksLikeMath(expr, display) {
 /** 渲染单个公式片段；失败就原样显示 */
 function renderOneMath(expr, display) {
   try {
-    const html = window.katex.renderToString(slashToFrac(String(expr)), {
+    const html = window.katex.renderToString(slashToFrac(String(expr), subFracOn()), {
       displayMode: !!display,
       throwOnError: false,
       strict: false,
@@ -455,7 +465,7 @@ function renderMath(text) {
       continue;
     }
     try {
-      const rendered = window.katex.renderToString(slashToFrac(expr), {
+      const rendered = window.katex.renderToString(slashToFrac(expr, subFracOn()), {
         displayMode: display,
         throwOnError: false,
         strict: false,
@@ -3248,6 +3258,13 @@ function settingsModal() {
           <button class="btn sm" data-act="reload-payload" style="margin-top:8px">重新解压网页资源</button>
         </div>
         <div class="field">
+          <label>公式排版</label>
+          <label class="row-check" style="display:flex;gap:8px;align-items:center;font-size:13px">
+            <input type="checkbox" id="set-subfrac" ${subFracOn() ? 'checked' : ''} />
+            <span>下标/上标里的「/」也显示成上下分式（例如 lim 的下标 x→π/2）</span>
+          </label>
+        </div>
+        <div class="field">
           <label>供应商</label>
           <div class="segmented" id="set-provider" data-level="${esc(prov)}">
             <button data-act="provider" data-provider="deepseek" class="${prov === 'deepseek' ? 'active' : ''}">DeepSeek</button>
@@ -4436,6 +4453,14 @@ document.addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
     if (f) restoreBackup(f);
+  }
+  if (e.target.id === 'set-subfrac') {
+    const on = !!e.target.checked;
+    S.settings.subFrac = on;
+    api('/api/settings', { subFrac: on }, 'POST')
+      .then((st) => { S = st; render(); toast(on ? '下标分式：已开启' : '下标分式：已关闭'); })
+      .catch((err) => toast(err.message, 'err'));
+    return;
   }
   if (e.target.id === 'items-sort') {
     const next = e.target.value || 'page';
