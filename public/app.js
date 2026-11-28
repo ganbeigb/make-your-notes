@@ -1,5 +1,18 @@
+
+/** 外壳（APK）版本：MainActivity 启动时通过 ?apk=&vc= 传进来 */
+function shellInfo() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const name = q.get('apk') || '';
+    const code = q.get('vc') || '';
+    return name ? name + ' (' + code + ')' : '（非 APK 环境）';
+  } catch {
+    return '（未知）';
+  }
+}
+
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.17 (120)';
+const APP_BUILD = 'v2.11.18 (121)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -3176,7 +3189,11 @@ function settingsModal() {
         <div class="actions"><button class="btn sm ghost" data-act="close-modal">${icon('close')}</button></div>
       </div>
       <div class="panel-body">
-        <div class="set-note" id="build-note">当前版本：${APP_BUILD}　·　排序记忆：${localStorage.getItem('mn.sort') || '未设置'}</div>
+        <div class="set-note" id="build-note">
+          页面版本：<b>${APP_BUILD}</b>　·　外壳版本：<b>${shellInfo()}</b><br>
+          排序记忆：${localStorage.getItem('mn.sort') || '未设置'}
+          <button class="btn sm" data-act="reload-payload" style="margin-top:8px">重新解压网页资源</button>
+        </div>
         <div class="field">
           <label>供应商</label>
           <div class="segmented" id="set-provider" data-level="${esc(prov)}">
@@ -4264,6 +4281,9 @@ document.addEventListener('click', async (e) => {
       return finishOnboard(false);
     case 'onboard-finish':
       return finishOnboard(!S.settings.hasKey && !S.settings.mock);
+    case 'reload-payload':
+      location.href = 'app://reload-payload';
+      return;
     case 'format-all':
       return runFormat('all');
     case 'format-one':

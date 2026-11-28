@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
     private static final String VERSION_FILE = ".payload-version";
     /** 与 APK 的 versionName 绑定：每次发版都会重新解压网页资源，避免更新后还是旧界面 */
     private String payloadVersion = "0";
+    private String apkVersionName = "";
+    private String apkVersionCode = "";
     private static final int REQ_FILE = 1001;
     private static final int MAX_LOG_LINES = 300;
 
@@ -105,6 +107,8 @@ public class MainActivity extends Activity {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             // 版本名 + 安装时间：同版本号重建的包也会重新解压网页资源（否则改动不生效）
             payloadVersion = pi.versionName + "#" + pi.lastUpdateTime;
+            apkVersionName = pi.versionName;
+            apkVersionCode = String.valueOf(pi.versionCode);
         } catch (Throwable ignored) {
         }
         if (payloadVersion == null || payloadVersion.isEmpty()) payloadVersion = "0";
@@ -453,7 +457,21 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         web.setBackgroundColor(Color.parseColor("#F4F1EA"));
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url != null && url.startsWith("app://reload-payload")) {
+                    ui.post(() -> {
+                        File p = new File(getFilesDir(), PAYLOAD_DIR);
+                        deleteTree(p);
+                        android.util.Log.i(TAG, "manual payload reset requested");
+                        recreate();
+                    });
+                    return true;
+                }
+                return false;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
@@ -514,7 +532,7 @@ public class MainActivity extends Activity {
 
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.loadUrl(baseUrl + "/");
+        web.loadUrl(baseUrl + "/?apk=" + Uri.encode(apkVersionName) + "&vc=" + apkVersionCode + "&t=" + System.currentTimeMillis());
     }
 
     // ---- 选图 / 拍照 ----------------------------------------------------------------------------------------
