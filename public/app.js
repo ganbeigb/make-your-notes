@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.18 (121)';
+const APP_BUILD = 'v2.11.19 (122)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -412,10 +412,14 @@ function renderMath(text) {
         strict: false,
       });
       // KaTeX 渲染失败时会塞一个红色的 katex-error；这时宁可显示原始写法，也别显示报错
-      if (/katex-error/.test(rendered)) out += `<code class="mathfail">${esc(token)}</code>`;
-      else out += rendered;
+      if (/katex-error/.test(rendered)) {
+        // 公式本身不合法：显示去掉定界符的原文，不留灰底源码、不递归
+        out += nl2br(esc(String(expr || '').trim()));
+      } else {
+        out += rendered;
+      }
     } catch {
-      out += `<code class="mathfail">${esc(token)}</code>`;
+      out += nl2br(esc(String(expr || '').trim()));
     }
     last = m.index + token.length;
   }
@@ -4385,10 +4389,17 @@ document.addEventListener('change', (e) => {
     if (f) restoreBackup(f);
   }
   if (e.target.id === 'items-sort') {
-    ui.sort = e.target.value || 'page';
+    const next = e.target.value || 'page';
+    const changed = next !== ui.sort;
+    ui.sort = next;
     try {
       localStorage.setItem('mn.sort', ui.sort);
     } catch {}
+    if (changed) {
+      api('/api/settings', { sortMode: ui.sort }, 'POST')
+        .then((st) => { S = st; })
+        .catch(() => {});
+    }
     renderContent();
     return;
   }
@@ -4479,7 +4490,7 @@ document.addEventListener('contextmenu', (e) => {
     const savedScale = Number(S.settings.uiScale) || Number(localStorage.getItem('mn.scale')) || 1;
     applyUiScale(savedScale);
     if (localStorage.getItem('mn.catView') === 'map') ui.catView = 'map';
-    const savedSort = localStorage.getItem('mn.sort');
+    const savedSort = (S.settings && S.settings.sortMode) || localStorage.getItem('mn.sort');
     if (savedSort && ['page', 'importance', 'created', 'updated'].includes(savedSort)) ui.sort = savedSort;
   } catch {}
   lockPageZoom();
