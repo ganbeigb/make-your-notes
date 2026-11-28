@@ -2486,6 +2486,12 @@ const SHAPES = [
           closeOverlays();
           if (samePanel) return;
         }
+        // 先无条件把当前工具切过去，避免上一个是「图片」时点画布仍走图片
+        if (st.tool === 'wire' && t !== 'wire' && st.pending) finishWire();
+        st.hoverPin = null;
+        st.tool = t;
+        syncTools();
+        updateHint();
         if (t === 'shape') {
           openShapes();
           return;
