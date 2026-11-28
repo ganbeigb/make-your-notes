@@ -42,10 +42,13 @@ function nl2br(html) {
 
 /** 裸 LaTeX 补 $：模型偶尔把 x_0、\frac{a}{b} 直接写进正文，没有 $ 时 KaTeX 不接管 */
 const MATH_KEEP = /```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]{1,300}\$/g;
-const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
+const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\[[^\[\]\n]{1,20}\])?(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
 /** 纯文本分式：1/a、1/(2n)、a/b、x/2 这类；跳过 URL、路径与日期（两侧还有 /） */
-const MATH_ATOM = '(?:\\d+(?:\\.\\d+)?|\\([^()\\/\\n]{1,14}\\)|[A-Za-z]{1,3}\\d*(?:\\^\\{?[^{}\\s]{1,6}\\}?)?)';
-const MATH_FRAC = new RegExp('(^|[^\\w\\/@.])(' + MATH_ATOM + ')\\s*\\/\\s*(' + MATH_ATOM + ')(?![\\w\\/^_.])', 'g');
+const MATH_ATOM = '(?:\\d+(?:\\.\\d+)?|\\([^()\\/\\n]{1,14}\\)|'
+  + '[A-Za-z]{1,3}\\d*(?:\\^\\{?[^{}\\s]{1,6}\\}?)?'
+  + '|[πθαβγλμσφωΔ∂∞√])';
+const MATH_FRAC = new RegExp('(^|[^\\w\\/@.→←↔{^_])(' + MATH_ATOM + ')\\s*\\/\\s*(' + MATH_ATOM + ')'
+  + '(?:\\s*\\/\\s*' + MATH_ATOM + ')*(?![\\w\\/^_.])', 'g');
 const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
 const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
@@ -53,10 +56,38 @@ const MATH_SUBSUP = new RegExp(
   '\\b(?:' + MATH_FN + '|[A-Za-z0-9∞])(?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^!]{1,6}))+|\\b(?:' + MATH_FN + ')(?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^!]{1,6}))+(?:' + MATH_REL + MATH_TERM + '){0,6}'
   + '|[∞π](?:[_^](?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^!]{1,6}))+', 'g');
 
+
+/** 把带「强数学信号」的片段整体包成公式：含 = < > ^ _ \ 或 ∫∑∏∂√ 等 */
+function wrapMathRuns(text) {
+  const RUN = /[\\A-Za-z0-9πθαβγλμσφωΔ∂∞√∫∑∏∮|εζηικνξορτυχψΩΣΠΛΘΦΨ][A-Za-z0-9\s\\{}\[\]()|,;:+\-*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']*/g;
+  const STRONG = /[=\^_\\<>≤≥≠≈±×÷∫∑∏∮∂√]/;
+  const MATHY = /^[\\A-Za-z0-9\s{}\[\]()|,;:+\-*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']+$/;
+  return text.replace(RUN, (raw) => {
+    let t = raw;
+    let lead = '';
+    if (/^\s/.test(t)) {
+      lead = t.match(/^\s+/)[0];
+      t = t.slice(lead.length);
+    }
+    let tail = '';
+    const mTail = t.match(/\s+$/);
+    if (mTail) {
+      tail = mTail[0];
+      t = t.slice(0, t.length - tail.length);
+    }
+    if (t.length < 3 || t.length > 90) return raw;
+    if (!STRONG.test(t)) return raw;
+    if (!MATHY.test(t)) return raw;
+    // 纯英文单词 + 斜杠（and/or、km/h）不当作公式
+    if (/^[A-Za-z]+(?:[\/][A-Za-z]+)+$/.test(t) && !/[dD][a-zA-Z]?/.test(t)) return raw;
+    return lead + '$' + t + '$' + tail;
+  });
+}
+
 function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
   if (!s) return s;
-  if (s.indexOf('_') < 0 && s.indexOf('^') < 0 && s.indexOf('\\') < 0 && s.indexOf('/') < 0) return s;
+  if (!/[A-Za-z0-9_\^\\\/=\<\>≤≥≠≈∫∑∏∮√∂∞πθαβγλμσφωΔ→←↔]/.test(s)) return s;
 
   const keep = [];
   const restore = (str) => str
@@ -78,7 +109,14 @@ function wrapBareMath(text) {
     return '\u0002' + (keep.length - 1) + '\u0002';
   });
 
-  // ④ 剩下的裸上下标与 LaTeX 命令
+  // ④ 强信号片段整体成公式（等式、指数、大运算符、绝对值等）
+  s = wrapMathRuns(s);
+  s = s.replace(/\$[^$\n]{1,400}\$/g, (m) => {
+    keep.push(m);
+    return '\u0002' + (keep.length - 1) + '\u0002';
+  });
+
+  // ⑤ 剩下的裸上下标与 LaTeX 命令
   s = s.replace(MATH_SUBSUP, (m) => '$' + m + '$');
   s = s.replace(MATH_CMD, (m) => '$' + m + '$');
 
