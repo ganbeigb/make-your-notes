@@ -44,7 +44,8 @@ function nl2br(html) {
 const MATH_KEEP = /```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]{1,300}\$/g;
 const MATH_CMD = /\\[a-zA-Z]{2,}(?:\s*\{[^{}\n]{0,40}\}){0,3}/g;
 /** 纯文本分式：1/a、1/(2n)、a/b、x/2 这类；跳过 URL、路径与日期（两侧还有 /） */
-const MATH_FRAC = /(^|[^\w\/@.])(\d+(?:\.\d+)?|\([^()\/\n]{1,14}\)|[A-Za-z]\d*)\s*\/\s*(\d+(?:\.\d+)?|[A-Za-z]\d*|\([^()\/\n]{1,14}\))(?![\w\/^_])/g;
+const MATH_ATOM = '(?:\\d+(?:\\.\\d+)?|\\([^()\\/\\n]{1,14}\\)|[A-Za-z]{1,3}\\d*(?:\\^\\{?[^{}\\s]{1,6}\\}?)?)';
+const MATH_FRAC = new RegExp('(^|[^\\w\\/@.])(' + MATH_ATOM + ')\\s*\\/\\s*(' + MATH_ATOM + ')(?![\\w\\/^_.])', 'g');
 const MATH_FN = 'lim|sin|cos|tan|sec|csc|cot|log|ln|exp|max|min|sup|inf|det|rank|arcsin|arccos|arctan|gcd|mod';
 const MATH_TERM = '(?:' + MATH_FN + '|[A-Za-z0-9∞])+(?:(?:[_^])(?:\\{[^{}\\n]{1,24}\\}|[A-Za-z0-9∞π+\\-→^]{1,6}))*';
 const MATH_REL = '\\s*(?:=|≈|≤|≥|<|>|\\+|-|×|·|→)\\s*';
@@ -56,16 +57,32 @@ function wrapBareMath(text) {
   let s = String(text == null ? '' : text);
   if (!s) return s;
   if (s.indexOf('_') < 0 && s.indexOf('^') < 0 && s.indexOf('\\') < 0 && s.indexOf('/') < 0) return s;
+
   const keep = [];
+  const restore = (str) => str
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)])
+    .replace(/\u0002(\d+)\u0002/g, (_, i) => keep[Number(i)]);
+
+  // ① 保护原有公式与行内代码
   s = s.replace(MATH_KEEP, (m) => {
     keep.push(m);
     return '\u0000' + (keep.length - 1) + '\u0000';
   });
+
+  // ② 纯文本里的斜杠分式（原子已含 ^ 指数）
   s = s.replace(MATH_FRAC, (m, lead, num, den) => lead + '$' + num + '/' + den + '$');
-  s = s.replace(MATH_CMD, (m) => '$' + m + '$');
+
+  // ③ 把刚插入的公式屏蔽，避免被上下标规则再包一层
+  s = s.replace(/\$[^$\n]{1,400}\$/g, (m) => {
+    keep.push(m);
+    return '\u0002' + (keep.length - 1) + '\u0002';
+  });
+
+  // ④ 剩下的裸上下标与 LaTeX 命令
   s = s.replace(MATH_SUBSUP, (m) => '$' + m + '$');
-  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
-  return s;
+  s = s.replace(MATH_CMD, (m) => '$' + m + '$');
+
+  return restore(s);
 }
 
 /** 把 a/b 显示成上下分式：\frac{a}{b}；实在拆不开的退化为 \div */
