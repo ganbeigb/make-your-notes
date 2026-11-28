@@ -1417,7 +1417,7 @@ function mergeFormatLines(text) {
   const isMathLine = (l) => /^\$\$[\s\S]*\$\$\s*$/.test(l);
   const isBullet = (l) => /^[-•*]\s/.test(l);
   const bareOf = (l) => l.replace(/^[-•*]\s*/, '').trim();
-  const textLen = (s) => s.replace(/\$[^$]*\$/g, '').replace(/[\s\p{P}]/gu, '').length;
+  const textLen = (s) => s.replace(/\$[^$]*\$/g, '').replace(/[\s，。；：、！？（）()\[\]【】,.;:!?"'`~·…—]/g, '').length;
   const DANGLING = /(如|即|为|有|且|或|的|在|与|当|若|则|对|把|将|是|等于|记作|其中|（|\(|，|,)$/;
 
   // 第一遍：紧跟的公式行并回上一句（句子短，或以悬空词结尾时）
