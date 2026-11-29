@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.43 (146)';
+const APP_BUILD = 'v2.11.44 (147)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -2837,31 +2837,49 @@ function ensurePanZoom(el) {
 
   const clamp = (s) => Math.min(4, Math.max(0.3, s));
 
+  // 用 rAF 合并渲染，拖动时不做无用重排
+  let raf = 0;
+  const schedule = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      apply();
+    });
+  };
+
+  const scaleRatio = () => {
+    const r = el.getBoundingClientRect();
+    const w = el.clientWidth || el.offsetWidth;
+    return w ? r.width / w : 1;
+  };
+
   el.addEventListener(
     'touchstart',
     (e) => {
       if (e.touches.length === 2) {
         const a = e.touches[0];
         const b = e.touches[1];
+        st.panning = false;
         st.dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
         const r = el.getBoundingClientRect();
-        const z = (el.clientWidth || el.offsetWidth) ? r.width / (el.clientWidth || el.offsetWidth) : 1;
+        const z = scaleRatio();
         st.mx = ((a.clientX + b.clientX) / 2 - r.left) / z;
         st.my = ((a.clientY + b.clientY) / 2 - r.top) / z;
         st.z = z;
         st.s0 = st.scale;
         st.x0 = st.x;
         st.y0 = st.y;
-      } else if (e.touches.length === 1 && st.scale > 1.01) {
+      } else if (e.touches.length === 1) {
+        // 单指随时可拖（原来只有放大后才能拖，手感像卡住）
         st.panning = true;
         st.px = e.touches[0].clientX;
         st.py = e.touches[0].clientY;
-        st.z = z;
+        st.z = scaleRatio();
         st.x0 = st.x;
         st.y0 = st.y;
       }
     },
-    { passive: true }
+    { passive: false }
   );
 
   el.addEventListener(
@@ -2877,13 +2895,13 @@ function ensurePanZoom(el) {
         st.scale = s;
         st.x = st.mx - (st.mx - st.x0) * k;
         st.y = st.my - (st.my - st.y0) * k;
-        apply();
+        schedule();
       } else if (st.panning && e.touches.length === 1) {
         e.preventDefault();
         const zz = st.z || 1;
         st.x = st.x0 + (e.touches[0].clientX - st.px) / zz;
         st.y = st.y0 + (e.touches[0].clientY - st.py) / zz;
-        apply();
+        schedule();
       }
     },
     { passive: false }
