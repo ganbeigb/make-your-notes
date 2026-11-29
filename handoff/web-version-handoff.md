@@ -11,10 +11,10 @@
 
 ## 二、当前状态
 
-- 已完成：功能完整可用，当前版本 `v2.11.16`（APK versionCode 119）；另有回退包 `v2.11.7`（versionCode 110，内容 = v2.11.3）。共 78 个历史版本，已按变更大小重排为 v1.0.0 → v2.9.9（CHANGELOG 附逐条对照）
-- 已发布：GitHub Release `v2.9.9` 挂了 APK 附件。
+- 已完成：功能完整可用，当前版本 `v2.11.37`（APK versionCode 140）；另有回退包 `v2.11.7`（versionCode 110，内容 = v2.11.3）。共 78 个历史版本，已按变更大小重排为 v1.0.0 → v2.9.9（CHANGELOG 附逐条对照）
+- 已发布：GitHub Release `v2.11.37` 挂了 APK 附件（同版本重建会替换附件）。
 - 仓库：`https://github.com/ganbeigb/make-your-notes`（public，main + 78 tag 已同步）。
-- 进行中：无。远端 `ganbeigb/make-your-notes` 已建（public），main 与 78 个 tag 已推送；APK 已用新图标重出。
+- 进行中：参赛材料（提交材料/ 目录：清单、PPT 18 页、视频脚本、手册、APK）。远端 `ganbeigb/make-your-notes` 已建（public），main 与 78 个 tag 已推送；APK 已用新图标重出。
 - 未开始 / 已放弃：曾尝试把整套应用重写为纯原生 Android（View + SQLite，仓库 `make-your-notes-native`），因 UI 与稳定性问题在第 80 轮后停手，**用户已决定回归网页版**，原生版不再推进。
 
 ## 三、已定决策
@@ -72,8 +72,6 @@
 - 约定：文档内容有实质改动时，改 docs\build_doc.py 再重新生成 docx，不要单独改 docx。
 
 ## 七、下一步
-
-1. 若用户要继续开发：先 `git log --oneline -5` 与 `git tag -l | tail -3` 确认版本位置，再在 `public/` 改，改完更新 `CHANGELOG.md` 与本文第二节。
-2. 需要重新出 APK 时：`cd android` → `powershell -ExecutionPolicy Bypass -File build.ps1`，产物在 `android/dist/`。
-3. 远端已是 `origin = https://github.com/ganbeigb/make-your-notes.git`，直接 `git push` + `git push --tags`。
-4. 每轮结束：更新本文件「二、当前状态」与「七、下一步」，提交时一起 commit。
+- 待用户提供团队信息后填入项目文档首页与 PPT 第 18 页
+- 按 `提交材料/03-演示视频/演示视频脚本.md` 录制 5 分钟内视频（电脑+手机）
+- 可选：做「演示模式」示例数据，便于评审无 Key 体验
