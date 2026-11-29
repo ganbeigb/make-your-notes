@@ -12,15 +12,16 @@
 
 ## 二、当前状态
 
-- **版本：`v2.11.44`（APK versionCode 147）**，CHANGELOG 共 **139** 个版本；Git tag 共 139 个。
+- **版本：`v2.11.45`（APK versionCode 148）**，CHANGELOG 共 **140** 个版本；Git tag 共 140 个。
 - 仓库：`https://github.com/ganbeigb/make-your-notes`（public，main 已同步）。
-- Release：`https://github.com/ganbeigb/make-your-notes/releases/tag/v2.11.44`，附件 `MakeYourNotes-v2.11.44.apk`（约 20.8 MB）。
+- Release：`https://github.com/ganbeigb/make-your-notes/releases/tag/v2.11.45`，附件 `MakeYourNotes-v2.11.45.apk`（约 20.8 MB）。
   - 注意：`v2.11.43` 的 tag 指向纯文档提交，其 Release 附件为后续重建；**以最新的 `v2.11.44` 为准**。
 - 已完成（近两周）：
   - 安全加固 P0：默认只监听 `127.0.0.1`、Host/Origin/Sec-Fetch-Site/Content-Type 校验、安全响应头、Cookie 加固、崩溃态复位、老库 `allowLan` 迁移。
   - 修回归：无 body 的 DELETE 曾被 415 打坏（v2.11.39 修复）；`Origin: null` 可清库（v2.11.40 修复）。
   - 性能：API Key 改为启动时解密一次 + 内存缓存 + 失败显式报错（v2.11.41）。
   - 修分类导图：单指拖动报 `z is not defined`、缩放到 100% 拖不动、拖动不跟手（v2.11.44）。
+  - 修标题渲染：含 `$...$` 的知识点标题在详情/分类/拓展里显示原始代码，现按公式排版（v2.11.45）。
   - 文档：README 去重为单份、CHANGELOG 排版修正、安全自查报告（10 个问题 / 17 项自查）。
   - 配图：`截图/` 9 张改为手机端实拍（CDP 设备模拟，390×844），项目文档与手册按竖图重排。
   - 参赛材料：项目文档按通知重排（AI 六章改为附录 D~I）、PPT 重做 18 页、演示视频已录（4′28″ / 21.8 MB）、`参赛提交/` 与 zip 已成。
@@ -64,7 +65,7 @@
 | `public/draw.js` | 画图板（约 95 KB） | 现行 |
 | `public/styles.css` | 全部样式与设计变量 | 现行 |
 | `public/help-pc.html` / `help-phone.html` | 内置用户手册（由脚本生成，打进 APK） | 现行 |
-| `android/` | WebView 壳 + `build.ps1` 打包脚本（versionCode 147） | 现行 |
+| `android/` | WebView 壳 + `build.ps1` 打包脚本（versionCode 148） | 现行 |
 | `docs/build_doc.py` | 项目文档生成脚本（17 个一级标题，AI 章节在附录 D~I） | 现行 |
 | `docs/build_user_manual_html.py` / `split_manual.py` / `build_help.py` | 用户手册 HTML → 双版 PDF → 内置帮助页 | 现行 |
 | `docs/build_manual.py` | 项目说明手册生成脚本 | 现行 |
@@ -73,7 +74,7 @@
 | `截图/` | 10 张配图（9 张手机端 + 1 张电脑二维码） | 新增 |
 | `提交材料/` | 参赛材料工作区（清单、文档、PPT、视频、手册、APK） | 现行 |
 | `参赛提交/` + `参赛提交-MakeYourNotes.zip` | **最终提交版**（四项材料 + 索引，约 47 MB） | 新增 |
-| `MakeYourNotes-v2.11.44.apk` | 安装包（20.8 MB，未入库） | 现行 |
+| `MakeYourNotes-v2.11.45.apk` | 安装包（20.8 MB，未入库） | 现行 |
 | `CHANGELOG.md` | 138 个版本完整记录 | 已重写 |
 | `handoff/web-version-handoff.md` | 本文件 | 已更新（2026-11-29） |
 

@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.44 (147)';
+const APP_BUILD = 'v2.11.45 (148)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -1009,7 +1009,7 @@ function catNode(cat, depth) {
                 .map((it) => {
                   const sl = S.slides.find((s) => s.id === it.slideId);
                   return `<div class="leaf" data-act="open-item" data-item="${it.id}">
-                    <span class="dotmark"></span><span>${esc(it.name)}</span>
+                    <span class="dotmark"></span><span>${renderMath(it.name)}</span>
                     <span class="from">${sl ? `第 ${sl.index} 页` : '手动'}</span>
                   </div>`;
                 })
@@ -1068,7 +1068,7 @@ function categoriesView() {
         uncat.length
           ? `<details open><summary><span class="chev">${icon('chev')}</span><b>未归类的知识点</b><span class="num">${uncat.length} 条</span></summary>
               <div class="inner"><div class="leaf-list">${uncat
-                .map((it) => `<div class="leaf" data-act="open-item" data-item="${it.id}"><span class="dotmark"></span><span>${esc(it.name)}</span></div>`)
+                .map((it) => `<div class="leaf" data-act="open-item" data-item="${it.id}"><span class="dotmark"></span><span>${renderMath(it.name)}</span></div>`)
                 .join('')}</div></div></details>`
           : ''
       }
@@ -3152,7 +3152,7 @@ function itemModal(id) {
     <div class="panel item-panel">
       <div class="panel-head">
         <div>
-          <h2>${esc(it.name || '知识点')}</h2>
+          <h2 class="math-title">${renderMath(it.name || '知识点')}</h2>
           <div class="sub">${it.kind === 'extension' ? '拓展' : '知识点'}${catPath ? ' · ' + esc(catPath) : ''} · ${esc(where)}</div>
         </div>
         <div class="actions"><button class="btn sm ghost" data-act="close-modal">${icon('close')}</button></div>
@@ -3224,7 +3224,7 @@ function slideModal(id) {
           exts.length
             ? `<div class="sect-title">拓展 · AI 补充</div>
                ${exts
-                 .map((e) => `<div class="ext-item"><span class="ext-type">${esc(e.name)}</span><span>${renderMath(e.content)}</span></div>`)
+                 .map((e) => `<div class="ext-item"><span class="ext-type">${renderMath(e.name)}</span><span>${renderMath(e.content)}</span></div>`)
                  .join('')}`
             : ''
         }
