@@ -15,7 +15,7 @@
 - **版本：`v2.11.46`（APK versionCode 149）**，CHANGELOG 共 **141** 个版本；Git tag 共 141 个。
 - 仓库：`https://github.com/ganbeigb/make-your-notes`（public，main 已同步）。
 - Release：`https://github.com/ganbeigb/make-your-notes/releases/tag/v2.11.46`，附件 `MakeYourNotes-v2.11.46.apk`（约 20.8 MB）。
-  - 注意：`v2.11.43` 的 tag 指向纯文档提交，其 Release 附件为后续重建；**以最新的 `v2.11.44` 为准**。
+  - 注意：`v2.11.43` 的 tag 指向纯文档提交，其 Release 附件为后续重建；**以最新的 `v2.11.46` 为准**。
 - 已完成（近两周）：
   - 安全加固 P0：默认只监听 `127.0.0.1`、Host/Origin/Sec-Fetch-Site/Content-Type 校验、安全响应头、Cookie 加固、崩溃态复位、老库 `allowLan` 迁移。
   - 修回归：无 body 的 DELETE 曾被 415 打坏（v2.11.39 修复）；`Origin: null` 可清库（v2.11.40 修复）。
