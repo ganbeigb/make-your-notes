@@ -96,18 +96,21 @@ def bullet(doc, text, size=10):
 
 
 def fix_tables_no_split(doc):
-    """表格不跨页断行：每行 cantSplit；首行表头跨页重复"""
+    """表格整表尽量留在同一页：行不拆分 + 除末行外与下一行保持同页；表头跨页重复"""
     from docx.oxml.ns import qn
     from docx.oxml import OxmlElement
     for t in doc.tables:
-        for idx, row in enumerate(t.rows):
+        rows = list(t.rows)
+        for idx, row in enumerate(rows):
             trPr = row._tr.get_or_add_trPr()
             if trPr.find(qn("w:cantSplit")) is None:
                 trPr.append(OxmlElement("w:cantSplit"))
             if idx == 0 and trPr.find(qn("w:tblHeader")) is None:
                 trPr.append(OxmlElement("w:tblHeader"))
-
-
+        for row in rows[:-1]:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    p.paragraph_format.keep_with_next = True
 def table(doc, rows, widths, size=8.6, header=True):
     t = doc.add_table(rows=0, cols=len(rows[0]))
     t.style = "Table Grid"
