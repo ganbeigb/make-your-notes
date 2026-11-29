@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.40 (143)';
+const APP_BUILD = 'v2.11.41 (144)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -3367,7 +3367,7 @@ function settingsModal() {
         <div class="row2">
           <label class="switch">
             <input type="checkbox" id="set-autoextract" ${st.autoExtract ? 'checked' : ''} />
-            <span class="track"></span>
+            <span class="track"></span>${st.keyError ? `<div class="set-note" style="color:#a4451f">⚠ ${esc(st.keyError)}</div>` : ''}
             <span><b style="font-size:12.5px">上传后自动识别</b><br><span class="hint">关闭后需手动点「识别」</span></span>
           </label>
           <label class="switch">

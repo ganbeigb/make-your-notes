@@ -50,6 +50,10 @@ function postJson(p, obj, extraHeaders) {
   let r = await request({ path: '/api/state', method: 'GET' });
   ok('同源 GET 正常', r.status === 200, 'HTTP ' + r.status);
 
+  let st = {};
+  try { st = JSON.parse(r.body); } catch {}
+  ok('状态接口带 Key 保护信息', typeof st.settings === 'object' && 'keyError' in st.settings, 'keyError=' + JSON.stringify(st.settings && st.settings.keyError));
+
   const need = ['content-security-policy', 'x-content-type-options', 'x-frame-options', 'referrer-policy'];
   const missing = need.filter((h) => !r.headers[h]);
   ok('安全响应头齐全', missing.length === 0, missing.length ? '缺 ' + missing.join(',') : '4 项都在');

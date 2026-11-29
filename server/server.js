@@ -328,6 +328,7 @@ function readBuffer(req) {
 function publicState() {
   const db = store.get();
   const key = store.getApiKey();
+  const keyStatus = store.apiKeyStatus ? store.apiKeyStatus() : { error: null, enc: null };
   const masked = key ? key.slice(0, 3) + '••••••' + key.slice(-4) : '';
   return {
     settings: {
@@ -355,6 +356,8 @@ function publicState() {
       hasKey: !!key,
       maskedKey: masked,
       keyProtected: store.hasStrongKey(),
+      keyError: keyStatus.error,
+      keyEnc: keyStatus.enc,
     },
     share: {
       embedded: EMBEDDED,

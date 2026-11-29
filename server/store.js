@@ -143,6 +143,7 @@ function init() {
     if (wasLan) console.log('  已按安全默认关闭局域网访问（可在设置里重新打开）');
   }
   persist();
+  loadApiKey();
   return db;
 }
 
@@ -156,14 +157,51 @@ function save() {
   persist();
 }
 
+/* API Key 只在启动时解密一次，之后读内存缓存（避免每个请求都拉起 PowerShell） */
+let keyCache = { value: '', error: null, loaded: false };
+
+function loadApiKey() {
+  const s = get().settings;
+  keyCache = { value: '', error: null, loaded: true };
+  if (!s.secret) return keyCache;
+  const raw = secret.unprotect(s.secret);
+  if (!raw) {
+    keyCache.error = '无法解密本机保存的 API Key（可能换了电脑/用户，或系统保护数据被清理），请到设置里重新填写';
+    console.error('  [API Key] ' + keyCache.error);
+    return keyCache;
+  }
+  keyCache.value = raw;
+  if (s.secret.enc === 'plain') {
+    keyCache.error = '当前 API Key 只是本地编码保存，未使用系统加密（重填一次可尝试重新加密）';
+  }
+  return keyCache;
+}
+
 function setApiKey(key) {
   const s = get().settings;
-  s.secret = key ? secret.protect(key) : null;
+  const val = String(key || '').trim();
+  s.secret = val ? secret.protect(val) : null;
+  keyCache = {
+    value: val,
+    error: val && s.secret && s.secret.enc === 'plain'
+      ? '当前 API Key 只是本地编码保存，未使用系统加密'
+      : null,
+    loaded: true,
+  };
 }
 
 function getApiKey() {
-  const s = get().settings;
-  return s.secret ? secret.unprotect(s.secret) : '';
+  if (!keyCache.loaded) loadApiKey();
+  return keyCache.value || '';
+}
+
+function apiKeyStatus() {
+  if (!keyCache.loaded) loadApiKey();
+  return {
+    hasKey: !!keyCache.value,
+    error: keyCache.error || null,
+    enc: (get().settings.secret && get().settings.secret.enc) || null,
+  };
 }
 
 function hasStrongKey() {
@@ -270,6 +308,8 @@ module.exports = {
   now,
   setApiKey,
   getApiKey,
+  loadApiKey,
+  apiKeyStatus,
   hasStrongKey,
   addUsage,
   resetUsage,
