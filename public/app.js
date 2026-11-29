@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.45 (148)';
+const APP_BUILD = 'v2.11.46 (149)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -74,6 +74,44 @@ const MATH_SUBSUP = new RegExp(
 
 
 /** 把带「强数学信号」的片段整体包成公式：含 = < > ^ _ \ 或 ∫∑∏∂√ 等 */
+/* SVG <text> 不能放 KaTeX 的 HTML，这里把常见 LaTeX 折成可读字符 */
+function mathPlain(text) {
+  let t = String(text == null ? '' : text);
+  t = t.replace(/\$\$([\s\S]*?)\$\$/g, ' $1 ').replace(/\$([^$\n]{1,400})\$/g, ' $1 ');
+  t = t.replace(/\\\(|\\\)|\\\[|\\\]/g, ' ');
+  const sup = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+    n: 'ⁿ', i: 'ⁱ', '+': '⁺', '-': '⁻', '−': '⁻', '(': '⁽', ')': '⁾' };
+  const sub = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+    n: 'ₙ', i: 'ᵢ', k: 'ₖ', m: 'ₘ' };
+  const toScript = (map, body, mark) => {
+    const chars = [...body];
+    if (chars.every((c) => map[c])) return chars.map((c) => map[c]).join('');
+    return mark + '(' + body + ')';
+  };
+  t = t.replace(/\^\{([^{}]*)\}/g, (m, b) => toScript(sup, b, '^'));
+  t = t.replace(/_\{([^{}]*)\}/g, (m, b) => toScript(sub, b, '_'));
+  t = t.replace(/\^([0-9n])(?![0-9])/g, (m, c) => (sup[c] || m));
+  t = t.replace(/_([0-9n])(?![0-9])/g, (m, c) => (sub[c] || m));
+  t = t.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)');
+  t = t.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+  const map = {
+    ln: 'ln', log: 'log', lg: 'lg', sin: 'sin', cos: 'cos', tan: 'tan', cot: 'cot', arcsin: 'arcsin',
+    arccos: 'arccos', arctan: 'arctan', lim: 'lim', max: 'max', min: 'min', exp: 'exp', det: 'det',
+    int: '∫', iint: '∬', oint: '∮', sum: '∑', prod: '∏',
+    infty: '∞', pi: 'π', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', theta: 'θ',
+    lambda: 'λ', mu: 'μ', sigma: 'σ', Sigma: 'Σ', phi: 'φ', varphi: 'φ', omega: 'ω', Omega: 'Ω',
+    cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓',
+    le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', equiv: '≡', propto: '∝',
+    to: '→', rightarrow: '→', Rightarrow: '⇒', leftarrow: '←', iff: '⇔', partial: '∂', nabla: '∇',
+    prime: '′', ldots: '…', cdots: '…', dots: '…', quad: ' ', qquad: ' ', left: '', right: '',
+  };
+  t = t.replace(/\\([A-Za-z]+)/g, (m, name) => (map[name] !== undefined ? map[name] : name));
+  t = t.replace(/[{}]/g, '');
+  t = t.replace(/\\[,;:!]/g, ' ');
+  t = t.replace(/\s+/g, ' ').trim();
+  return t;
+}
+
 function wrapMathRuns(text) {
   const RUN = /[\\A-Za-z0-9πθαβγλμσφωΔ∂∞√∫∑∏∮|εζηικνξορτυχψΩΣΠΛΘΦΨ−–⋅∙][A-Za-z0-9\s\\{}\[\]()|,;:+\-*/=<>^_.·×÷≤≥≠≈±∞πθαβγλμσφωΔ∂∫∑∏∮√εζηικνξορτυχψΩΣΠΛΘΦΨ→←↔⇒⇔∈∉∪∩⊂⊆!']*/g;
   const STRONG = /[=\^_\\<>≤≥≠≈±×÷∫∑∏∮∂√]/;
@@ -2785,7 +2823,7 @@ function renderMindmap() {
     const isLeaf = !n.children || !n.children.length;
     if (isLeaf && n.depth >= 2) {
       return `<g><circle cx="${n.x + 4}" cy="${n.y + n.h / 2}" r="3" fill="#bcb096"/>
-        <text x="${n.x + 14}" y="${n.y + n.h / 2 + 4.5}" font-size="13" fill="#3b362e">${esc(n.text)}</text></g>`;
+        <text x="${n.x + 14}" y="${n.y + n.h / 2 + 4.5}" font-size="13" fill="#3b362e">${esc(mathPlain(n.text))}</text></g>`;
     }
     const fill = n.depth === 0 ? '#2c5d4a' : n.depth === 1 ? '#e6efe9' : '#fffdf8';
     const stroke = n.depth === 0 ? '#2c5d4a' : n.depth === 1 ? '#cfe0d6' : '#e0d8c8';
@@ -3022,10 +3060,10 @@ function renderCatMap() {
 
     if (isLeaf && n.depth >= 2) {
       return `<g class="${cls}" ${action}>
-        <title>${esc(n.label)}</title>
+        <title>${esc(mathPlain(n.label))}</title>
         <rect x="${n.x - 6}" y="${n.y}" width="${n.w + 12}" height="${n.h}" fill="transparent"/>
         <circle cx="${n.x + 4}" cy="${n.y + n.h / 2}" r="3" fill="#bcb096"/>
-        <text x="${n.x + 14}" y="${n.y + n.h / 2 + 4.4}" font-size="12.5" fill="#3b362e">${esc(n.text)}</text>
+        <text x="${n.x + 14}" y="${n.y + n.h / 2 + 4.4}" font-size="12.5" fill="#3b362e">${esc(mathPlain(n.text))}</text>
       </g>`;
     }
 
@@ -3033,9 +3071,9 @@ function renderCatMap() {
     const stroke = n.depth === 0 ? '#2c5d4a' : n.depth === 1 ? '#cfe0d6' : '#e0d8c8';
     const color = n.depth === 0 ? '#ffffff' : n.depth === 1 ? '#1f4a3b' : '#33302a';
     return `<g class="${cls}" ${action}>
-      <title>${esc(n.label)}</title>
+      <title>${esc(mathPlain(n.label))}</title>
       <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" fill="${fill}" stroke="${stroke}"/>
-      <text x="${n.x + 13}" y="${n.y + n.h / 2 + 4.4}" font-size="12.5" font-weight="600" fill="${color}">${esc(n.text)}</text>
+      <text x="${n.x + 13}" y="${n.y + n.h / 2 + 4.4}" font-size="12.5" font-weight="600" fill="${color}">${esc(mathPlain(n.text))}</text>
     </g>`;
   };
 
