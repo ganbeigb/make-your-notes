@@ -131,8 +131,8 @@ function guardRequest(req, res) {
   const origin = req.headers.origin;
   if (origin) {
     if (origin === 'null') {
-      // 沙箱 iframe / file:// 发的是 null：只对本机回环放行
-      if (!isLoopback(req)) return { status: 403, message: '拒绝访问：Origin 非法' };
+      // 沙箱 iframe / file:// / 表单提交都会发 null：一律拒绝
+      return { status: 403, message: '拒绝访问：Origin 非法' };
     } else {
       let oh = '';
       try {
@@ -142,6 +142,10 @@ function guardRequest(req, res) {
       }
       if (!hosts.has(oh)) return { status: 403, message: '拒绝访问：Origin 不在白名单' };
     }
+  }
+  const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (site === 'cross-site') {
+    return { status: 403, message: '拒绝访问：跨站请求' };
   }
   const m = (req.method || 'GET').toUpperCase();
   if (m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS') {
@@ -2815,6 +2819,11 @@ async function handleRestoreBackup(req, res) {
 }
 
 async function handleReset(req, res) {
+  const body = await readJson(req);
+  if (!body || body.confirm !== 'RESET') {
+    return send(res, 400, { error: '需要确认：请传入 {"confirm":"RESET"}' });
+  }
+
   const db = store.get();
   for (const s of db.slides) {
     store.removeImage(s.image);

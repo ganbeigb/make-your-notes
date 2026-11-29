@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.39 (142)';
+const APP_BUILD = 'v2.11.40 (143)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -4041,7 +4041,7 @@ async function resetData() {
   });
   if (!ok) return;
   try {
-    S = await api('/api/reset', {});
+    S = await api('/api/reset', { confirm: 'RESET' });
     ui.subjectId = null;
     ui.view = 'decks';
     closeModal();
