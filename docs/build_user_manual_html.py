@@ -69,7 +69,7 @@ parts.append('<div class="brand">Make Your Notes</div>')
 parts.append('<div class="doc">用户手册</div>')
 parts.append('<div class="sub">从装上到每天用：建科目 · 传课件 · 看知识点 · 导出与备份</div>')
 parts.append('<table class="meta"><tbody>'
-             '<tr><th>适用版本</th><td>v2.10.8（APK versionCode 97）</td></tr>'
+             '<tr><th>适用版本</th><td>v2.11.46（APK versionCode 149）</td></tr>'
              '<tr><th>适用人群</th><td>用它整理课件、复习知识点的同学与老师</td></tr>'
              '<tr><th>不涉及</th><td>不需要懂代码；不需要数据库；不需要联网保存笔记</td></tr>'
              '<tr><th>配套文档</th><td>《项目说明手册》（结构/模块）、《项目文档》（参赛材料）</td></tr>'
@@ -364,7 +364,7 @@ ul([
     "局域网访问默认关闭；开启时自动生成访问凭证（token），并且服务端会校验 Host / Origin、拒绝非 JSON 的写请求、补上安全响应头。",
     "卸载手机 App 会删除数据；覆盖安装同签名 APK 会保留数据。",
 ])
-parts.append('<p class="tail">本手册对应版本 v2.11.43；界面文字在后续版本可能有微调，以实际界面为准。'
+parts.append('<p class="tail">本手册对应版本 v2.11.46；界面文字在后续版本可能有微调，以实际界面为准。'
              '最新版本与更新记录见 CHANGELOG.md。</p>')
 
 CSS = """

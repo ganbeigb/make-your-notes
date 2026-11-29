@@ -176,7 +176,7 @@ cn(r)
 doc.add_paragraph()
 table(doc, [
     ["项目", "内容"],
-    ["当前版本", "v2.9.10（APK versionCode 83）"],
+    ["当前版本", "v2.11.46（APK versionCode 149）"],
     ["作品形态", "本机网页应用（Windows 一键启动）+ 手机本地版 APK（Android 8.0+，arm64）"],
     ["代码仓库", "https://github.com/ganbeigb/make-your-notes"],
     ["技术栈", "Node.js 原生 http 服务 + 原生 JavaScript 前端 + KaTeX；无框架、无构建工具、无数据库"],
@@ -281,7 +281,7 @@ table(doc, [
      "showSplash() 是启动动画；showLogScreen() 只在失败时调用（解压失败 / 缺入口 / Node 异常 / 60 秒超时）"],
     ["17", "NodeRunner.java + jni/node_bridge.cpp", "JNI 调 node::Start 启动内嵌 Node 运行时", "arm64-v8a 专用；.so 由 NDK 交叉编译"],
     ["18", "build.ps1", "打包流水线：打 payload → aapt2 → javac → d8 → 塞 .so → zipalign → apksigner", "产物名跟随 $VersionName；签名沿用 coursenotes.keystore"],
-    ["19", "AndroidManifest.xml", "权限、主题、版本号", "当前 versionCode 83 / versionName 2.9.10"],
+    ["19", "AndroidManifest.xml", "权限、主题、版本号", "当前 versionCode 149 / versionName 2.11.46"],
 ], widths=[0.9, 3.4, 7.2, 5.6])
 
 doc.add_heading("3.5 数据与文档", level=2)
@@ -289,7 +289,7 @@ table(doc, [
     ["#", "位置", "内容"],
     ["20", "data/db.json", "顶层键：version、createdAt、settings、subjects、decks、slides、items、categories、usage、usageDaily"],
     ["21", "data/images/", "课件原图与 AI 生成配图；备份时随 db.json 一起打包"],
-    ["22", "CHANGELOG.md", "79 个版本、三档版本号规则、「旧编号 → 新编号」对照"],
+    ["22", "CHANGELOG.md", "141 个版本、三档版本号规则与版本记录"],
     ["23", "handoff/web-version-handoff.md", "任务与身份、当前状态、已定决策、未决项、文件清单、红线、下一步"],
     ["24", "docs/", "参赛项目文档、本手册、以及两者的生成脚本"],
 ], widths=[0.9, 5.2, 10.5])
@@ -367,10 +367,10 @@ table(doc, [
     ["6", "元件符号数量", "symbols.js 搜 id=\"sym- 应命中 41 次", "□"],
     ["7", "画板图形定义", "draw.js 搜 SHAPES", "□"],
     ["8", "启动动画与失败兜底", "MainActivity.java 搜 showSplash、showLogScreen", "□"],
-    ["9", "APK 版本号一致", "build.ps1 的 $VersionCode/$VersionName 与 Manifest 一致（83 / 2.9.10）", "□"],
+    ["9", "APK 版本号一致", "build.ps1 的 $VersionCode/$VersionName 与 Manifest 一致（149 / 2.11.46）", "□"],
     ["10", "参赛文档可打开", "docs/项目文档-MakeYourNotes.docx", "□"],
-    ["11", "交接文件是最新状态", "handoff 第二节写着 v2.9.10（versionCode 83）", "□"],
-    ["12", "版本历史完整", "CHANGELOG.md 顶部有 v2.9.10 条目，共 79 个版本", "□"],
+    ["11", "交接文件是最新状态", "handoff 第二节写着 v2.11.46（versionCode 149）", "□"],
+    ["12", "版本历史完整", "CHANGELOG.md 顶部有 v2.11.46 条目，共 141 个版本", "□"],
 ], widths=[0.9, 4.4, 8.2, 1.6], size=8.4)
 
 # ============ 九、常见问题 ============
