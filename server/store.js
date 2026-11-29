@@ -135,6 +135,13 @@ function init() {
   if (!db.settings.shareToken) {
     db.settings.shareToken = crypto.randomBytes(8).toString('hex');
   }
+  // 安全迁移：老库（无 securityRev）默认把局域网访问关掉，与新版默认一致
+  if (Number(db.settings.securityRev || 0) < 1) {
+    const wasLan = !!db.settings.allowLan;
+    db.settings.allowLan = false;
+    db.settings.securityRev = 1;
+    if (wasLan) console.log('  已按安全默认关闭局域网访问（可在设置里重新打开）');
+  }
   persist();
   return db;
 }

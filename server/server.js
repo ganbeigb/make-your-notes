@@ -97,7 +97,13 @@ function allowedHostNames() {
   return set;
 }
 
-const HOST_OK = allowedHostNames();
+let __hostCache = { t: 0, set: new Set() };
+function allowedHosts() {
+  const now = Date.now();
+  if (now - __hostCache.t < 5000) return __hostCache.set;
+  __hostCache = { t: now, set: allowedHostNames() };
+  return __hostCache.set;
+}
 
 function hostOf(value) {
   if (!value) return '';
@@ -110,28 +116,42 @@ function hostOf(value) {
 }
 
 /** 返回 null 表示放行，否则返回要回给客户端的错误 */
-function guardRequest(req) {
+function guardRequest(req, res) {
+  const hosts = allowedHosts();
   const host = hostOf(req.headers.host);
-  if (host && !HOST_OK.has(host)) {
+  if (host && !hosts.has(host)) {
+    // 浏览器直接打开页面时给可读提示，别甩 JSON
+    const wantsHtml = String(req.headers.accept || '').includes('text/html');
+    if (wantsHtml) {
+      denyPage(res, '拒绝访问', '请用 http://127.0.0.1:' + (activePort || '') + ' 打开，或重新扫码。');
+      return { handled: true };
+    }
     return { status: 403, message: '拒绝访问：Host 不在白名单' };
   }
   const origin = req.headers.origin;
-  if (origin && origin !== 'null') {
-    let oh = '';
-    try {
-      oh = new URL(origin).hostname.toLowerCase();
-    } catch {
-      return { status: 403, message: '拒绝访问：Origin 非法' };
+  if (origin) {
+    if (origin === 'null') {
+      // 沙箱 iframe / file:// 发的是 null：只对本机回环放行
+      if (!isLoopback(req)) return { status: 403, message: '拒绝访问：Origin 非法' };
+    } else {
+      let oh = '';
+      try {
+        oh = new URL(origin).hostname.toLowerCase();
+      } catch {
+        return { status: 403, message: '拒绝访问：Origin 非法' };
+      }
+      if (!hosts.has(oh)) return { status: 403, message: '拒绝访问：Origin 不在白名单' };
     }
-    if (!HOST_OK.has(oh)) return { status: 403, message: '拒绝访问：Origin 不在白名单' };
   }
   const m = (req.method || 'GET').toUpperCase();
   if (m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS') {
-    const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-    const ok = ct === 'application/json' || ct === 'application/zip';
-    if (!ok) {
-      // 借 Content-Type 让浏览器必须走 preflight，跨站表单/文本请求挡在门外
-      return { status: 415, message: '请求类型不被接受：请使用 application/json' };
+    // 只有真的带 body 才要求 Content-Type；无 body 的 DELETE/POST 必须放行
+    const hasBody = Number(req.headers['content-length'] || 0) > 0 || !!req.headers['transfer-encoding'];
+    if (hasBody) {
+      const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      if (ct !== 'application/json' && ct !== 'application/zip') {
+        return { status: 415, message: '请求类型不被接受：请使用 application/json' };
+      }
     }
   }
   return null;
@@ -711,13 +731,12 @@ async function handleSettings(req, res) {
   if (typeof body.autoOrganize === 'boolean') db.settings.autoOrganize = body.autoOrganize;
   if (typeof body.mock === 'boolean') db.settings.mock = body.mock;
   if (typeof body.allowLan === 'boolean') {
+    const changed = db.settings.allowLan !== body.allowLan;
     db.settings.allowLan = body.allowLan;
-    if (body.allowLan) {
-      if (!db.settings.shareToken) {
-        db.settings.shareToken = crypto.randomBytes(9).toString('base64url');
-      }
+    if (body.allowLan && !db.settings.shareToken) {
+      db.settings.shareToken = crypto.randomBytes(9).toString('base64url');
     }
-    if (typeof rebindToLan === 'function') setTimeout(() => rebindToLan(body.allowLan), 50);
+    if (changed && typeof rebindToLan === 'function') setTimeout(() => rebindToLan(body.allowLan), 50);
   }
   if (typeof body.onboarded === 'boolean') db.settings.onboarded = body.onboarded;
   if (typeof body.subFrac === 'boolean') db.settings.subFrac = body.subFrac;
@@ -3022,8 +3041,11 @@ async function route(req, res) {
   const p = url.pathname;
   const m = req.method;
 
-  const denied = guardRequest(req);
-  if (denied) return send(res, denied.status, { error: denied.message });
+  const denied = guardRequest(req, res);
+  if (denied) {
+    if (denied.handled) return;
+    return send(res, denied.status, { error: denied.message });
+  }
 
   if (!allowRequest(req, res, url)) return;
 
@@ -3184,16 +3206,21 @@ function start(port, attempt = 0) {
   rebindToLan = (allow) => {
     const want = allow ? LAN_HOST : HOST;
     if (!HTTP_SERVER || !HTTP_SERVER.listening) return;
+    if (HTTP_SERVER.__boundHost === want) return;
     try {
+      if (typeof HTTP_SERVER.closeIdleConnections === 'function') HTTP_SERVER.closeIdleConnections();
       HTTP_SERVER.close(() => {
         HTTP_SERVER.listen(activePort || port, want, () => {
+          HTTP_SERVER.__boundHost = want;
           console.log('  监听地址已切换为 ' + want);
         });
       });
     } catch {}
   };
 
-  server.listen(port, db.settings && db.settings.allowLan ? LAN_HOST : HOST, () => {
+  const boundHost = db.settings && db.settings.allowLan ? LAN_HOST : HOST;
+  server.__boundHost = boundHost;
+  server.listen(port, boundHost, () => {
     resetStuckSlides();
     activePort = port;
     try {
