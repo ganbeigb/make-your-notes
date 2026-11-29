@@ -12,7 +12,7 @@ function shellInfo() {
 }
 
 /* 构建号：设置页会显示，用来确认手机上跑的是哪一版 */
-const APP_BUILD = 'v2.11.41 (144)';
+const APP_BUILD = 'v2.11.42 (145)';
 
 /* 顶层兜底：脚本出错时把错误显示出来，避免界面白屏让人以为闪退 */
 window.addEventListener('error', (e) => {
@@ -3313,7 +3313,9 @@ function settingsModal() {
             prov === 'zhipu'
               ? '在 bigmodel.cn → API Keys 创建，glm-4.6v-flash 免费。'
               : '在 platform.deepseek.com → API keys 创建。'
-          }</span>${st.hasKey ? (st.keyProtected ? ' 已用 Windows 凭据保护（DPAPI）加密存储。' : ' 当前为明文保存（DPAPI 不可用）。') : ''}</div>
+          }</span>${st.hasKey ? (st.keyProtected ? ' 已用 Windows 凭据保护（DPAPI）加密存储。' : ' 当前为明文保存（DPAPI 不可用）。') : ''}${
+            st.keyError ? `<div class="set-note" style="color:#a4451f;margin-top:4px">⚠ ${esc(st.keyError)}</div>` : ''
+          }</div>
         </div>
         <div class="row2">
           <div class="field">
@@ -3367,7 +3369,7 @@ function settingsModal() {
         <div class="row2">
           <label class="switch">
             <input type="checkbox" id="set-autoextract" ${st.autoExtract ? 'checked' : ''} />
-            <span class="track"></span>${st.keyError ? `<div class="set-note" style="color:#a4451f">⚠ ${esc(st.keyError)}</div>` : ''}
+            <span class="track"></span>
             <span><b style="font-size:12.5px">上传后自动识别</b><br><span class="hint">关闭后需手动点「识别」</span></span>
           </label>
           <label class="switch">

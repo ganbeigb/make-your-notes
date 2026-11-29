@@ -128,27 +128,36 @@ function guardRequest(req, res) {
     }
     return { status: 403, message: '拒绝访问：Host 不在白名单' };
   }
-  const origin = req.headers.origin;
-  if (origin) {
-    if (origin === 'null') {
-      // 沙箱 iframe / file:// / 表单提交都会发 null：一律拒绝
-      return { status: 403, message: '拒绝访问：Origin 非法' };
-    } else {
-      let oh = '';
+  const m = (req.method || 'GET').toUpperCase();
+  const write = m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS';
+  if (write) {
+    const origin = req.headers.origin;
+    if (origin) {
+      if (origin === 'null') {
+        // 沙箱 iframe / file:// / 表单提交都会发 null：写请求一律拒绝
+        return { status: 403, message: '拒绝访问：Origin 非法' };
+      }
+      let parsed = null;
       try {
-        oh = new URL(origin).hostname.toLowerCase();
+        parsed = new URL(origin);
       } catch {
         return { status: 403, message: '拒绝访问：Origin 非法' };
       }
-      if (!hosts.has(oh)) return { status: 403, message: '拒绝访问：Origin 不在白名单' };
+      if (!hosts.has(parsed.hostname.toLowerCase())) {
+        return { status: 403, message: '拒绝访问：Origin 不在白名单' };
+      }
+      // 同一个主机也必须是同一个端口（防同机其它本地服务冒用）
+      const reqHost = String(req.headers.host || '').toLowerCase();
+      if (reqHost && parsed.host.toLowerCase() !== reqHost) {
+        return { status: 403, message: '拒绝访问：Origin 端口不匹配' };
+      }
+    }
+    const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    if (site === 'cross-site') {
+      return { status: 403, message: '拒绝访问：跨站请求' };
     }
   }
-  const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
-  if (site === 'cross-site') {
-    return { status: 403, message: '拒绝访问：跨站请求' };
-  }
-  const m = (req.method || 'GET').toUpperCase();
-  if (m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS') {
+  if (write) {
     // 只有真的带 body 才要求 Content-Type；无 body 的 DELETE/POST 必须放行
     const hasBody = Number(req.headers['content-length'] || 0) > 0 || !!req.headers['transfer-encoding'];
     if (hasBody) {

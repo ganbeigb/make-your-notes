@@ -172,7 +172,9 @@ function loadApiKey() {
   }
   keyCache.value = raw;
   if (s.secret.enc === 'plain') {
-    keyCache.error = '当前 API Key 只是本地编码保存，未使用系统加密（重填一次可尝试重新加密）';
+    keyCache.error = process.platform === 'win32'
+      ? '当前 API Key 只是本地编码保存，未使用系统加密（重填一次可尝试重新加密）'
+      : 'API Key 保存在应用私有目录，当前系统未提供 DPAPI 加密（手机端属正常情况）';
   }
   return keyCache;
 }
@@ -184,7 +186,9 @@ function setApiKey(key) {
   keyCache = {
     value: val,
     error: val && s.secret && s.secret.enc === 'plain'
-      ? '当前 API Key 只是本地编码保存，未使用系统加密'
+      ? (process.platform === 'win32'
+        ? '当前 API Key 只是本地编码保存，未使用系统加密'
+        : 'API Key 保存在应用私有目录，当前系统未提供 DPAPI 加密（手机端属正常情况）')
       : null,
     loaded: true,
   };

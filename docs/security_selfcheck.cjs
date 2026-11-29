@@ -58,6 +58,14 @@ function postJson(p, obj, extraHeaders) {
   const missing = need.filter((h) => !r.headers[h]);
   ok('安全响应头齐全', missing.length === 0, missing.length ? '缺 ' + missing.join(',') : '4 项都在');
 
+  // 跨站导航（微信里点开链接）必须放行：GET 不改数据
+  r = await request({ path: '/', method: 'GET', headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate' } });
+  ok('跨站 GET 导航放行', r.status === 200, 'HTTP ' + r.status);
+
+  // 同主机不同端口的 Origin（同机其它本地服务）必须拒绝
+  r = await postJson('/api/settings', { uiScale: 1.1 }, { Origin: 'http://127.0.0.1:9999' });
+  ok('Origin 端口不匹配拒绝', r.status === 403, 'HTTP ' + r.status);
+
   r = await request({ path: '/api/state', method: 'GET', headers: { Host: 'evil.example' } });
   ok('伪造 Host 拒绝', r.status === 403, 'HTTP ' + r.status);
 
