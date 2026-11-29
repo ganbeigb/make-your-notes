@@ -74,6 +74,19 @@ def h2(doc, text):
     return doc.add_heading(text, level=2)
 
 
+def fix_tables_no_split(doc):
+    """表格不跨页断行：每行 cantSplit；首行作为表头跨页重复"""
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    for t in doc.tables:
+        for idx, row in enumerate(t.rows):
+            trPr = row._tr.get_or_add_trPr()
+            if trPr.find(qn("w:cantSplit")) is None:
+                trPr.append(OxmlElement("w:cantSplit"))
+            if idx == 0 and trPr.find(qn("w:tblHeader")) is None:
+                trPr.append(OxmlElement("w:tblHeader"))
+
+
 def table(doc, rows, widths=None, header=True, size=9.5):
     t = doc.add_table(rows=0, cols=len(rows[0]))
     t.style = "Table Grid"
@@ -451,6 +464,7 @@ table(doc, [
     ["界面截图", "仓库 截图/ 目录（10 张，含电脑端与手机端）"],
 ], widths=[3.6, 11.9])
 
+fix_tables_no_split(doc)
 doc.save(OUT)
 print("saved:", OUT, os.path.getsize(OUT), "bytes")
 
