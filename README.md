@@ -46,7 +46,7 @@
 - 附 CSP、`X-Content-Type-Options`、`X-Frame-Options` 等安全响应头
 - 笔记、图片、设置都存在本机；只有课件截图与文字会发送给模型服务
 
-自查脚本：`node docs/security_selfcheck.cjs`（14 项：安全 + 增删回归）。
+自查脚本：`node docs/security_selfcheck.cjs`（17 项：安全 + 增删回归）。
 
 ## 目录结构
 
@@ -71,7 +71,7 @@ docs/              文档生成脚本、用户手册源文件、测试用例
 ```bash
 node docs/test_math.cjs          # 公式渲染 42 项
 node docs/test_math_corpus.cjs   # 真实写法 96 项
-node docs/security_selfcheck.cjs # 安全 + 增删回归 14 项
+node docs/security_selfcheck.cjs # 安全 + 增删回归 17 项
 ```
 
 ## 版本与更新
