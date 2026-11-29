@@ -45,6 +45,17 @@ def table(rows, widths):
 
 
 def fig(name, caption, cls=""):
+    # 手机竖屏截图（高宽比 > 1.3）自动用 phone 版式
+    try:
+        from PIL import Image as _Img
+        _p = os.path.join(SHOT, name)
+        if os.path.exists(_p):
+            with _Img.open(_p) as _im:
+                _w, _h = _im.size
+            if _h / max(1, _w) > 1.3:
+                cls = "phone"
+    except Exception:
+        pass
     path = os.path.join(SHOT, name)
     if not os.path.exists(path):
         return

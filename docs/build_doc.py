@@ -101,6 +101,15 @@ def picture(doc, relpath, caption, width=14.5):
     path = os.path.join(ROOT, relpath)
     if not os.path.exists(path):
         return
+    # 手机竖屏截图（高宽比 > 1.3）缩到 7cm 宽，避免一张图超过一页
+    try:
+        from PIL import Image as _Img
+        with _Img.open(path) as _im:
+            w, h = _im.size
+        if h / max(1, w) > 1.3:
+            width = 7.0
+    except Exception:
+        pass
     doc.add_picture(path, width=Cm(width))
     doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
     p = doc.add_paragraph()
