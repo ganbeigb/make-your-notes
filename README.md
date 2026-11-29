@@ -1,5 +1,12 @@
 # Make Your Notes
 
+[![最新版本](https://img.shields.io/github/v/release/ganbeigb/make-your-notes?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=2ea44f)](https://github.com/ganbeigb/make-your-notes/releases/latest)
+[![下载 APK](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-APK-2ea44f?logo=android&logoColor=white)](https://github.com/ganbeigb/make-your-notes/releases/latest)
+[![更新记录](https://img.shields.io/badge/%E6%9B%B4%E6%96%B0%E8%AE%B0%E5%BD%95-CHANGELOG-15a1b0)](https://github.com/ganbeigb/make-your-notes/blob/main/CHANGELOG.md)
+
+> **⬇️ [点这里下载最新版 APK](https://github.com/ganbeigb/make-your-notes/releases/latest)**（Android 8.0+ / arm64）
+> 电脑版：克隆仓库后双击 `启动.bat`（需 Node.js 18+）
+
 把课件截图变成可复习的结构化知识点——上课来不及记的内容，课后让 AI 帮你补回来。
 
 - 手机优先：装个 APK 就能用，离线可看笔记（调用模型时才需要网络）
