@@ -1,77 +1,105 @@
-# Make Your Notes（网页版）交接
+# Make Your Notes（网页版 + 手机本地版）交接
 
-> 给接手者：这是 Make Your Notes 网页版的唯一事实来源。开始任何改动前先读完这份文件，改完要回来更新它；
-> 不要从聊天记录里推断项目状态，以磁盘上的文件和本文件为准。
+> 给接手者：这是本项目的**唯一事实来源**。开始任何改动前先读完这份文件，改完要回来更新「二、当前状态」和「七、下一步」；
+> 不要从聊天记录里推断项目状态，以磁盘上的文件和本文件为准；两者不一致时以磁盘为准，并在回复里说明差异。
 
 ## 一、任务与身份
 
-- 谁：个人项目，作者 ganbeigb。使用者主要是作者本人（学生场景：课件 → 知识点复习）。
-- 做什么：本机运行的网页应用。上传课件截图 → DeepSeek 逐页提取知识点 → 按自定义标准整理分类 → 思维导图 / 导出 / 备份。附带安卓「手机本地版」APK（Node 运行时 + 服务端 + 前端全部塞进 APK，不需要电脑）。
-- 验收标准：双击 `启动.bat` 能在 `http://127.0.0.1:8713` 打开；手机上能用同一套界面；数据全部存本机；不依赖除 DeepSeek 之外的服务。
+- 谁：个人项目，作者 ganbeigb。使用者主要是作者本人（学生场景：课件 → 可复习的知识点）。
+- 做什么：本机运行的网页应用。课件截图 → 逐页识别出结构化知识点 → 按自定义标准整理成目录 → 导图 / 出题 / 排版 / 导出 / 备份。
+  另附安卓「手机本地版」APK（内置 Node 运行时，服务与前端全部打包进 APK，不需要电脑）。
+- 验收标准：双击 `启动.bat` 能在 `http://127.0.0.1:8713` 打开；手机上装 APK 能用同一套界面；数据全部存本机；除模型接口外不依赖外部服务。
 
 ## 二、当前状态
 
-- 已完成：功能完整可用，当前版本 `v2.11.37`（APK versionCode 140）；另有回退包 `v2.11.7`（versionCode 110，内容 = v2.11.3）。共 78 个历史版本，已按变更大小重排为 v1.0.0 → v2.9.9（CHANGELOG 附逐条对照）
-- 已发布：GitHub Release `v2.11.37` 挂了 APK 附件（同版本重建会替换附件）。
-- 仓库：`https://github.com/ganbeigb/make-your-notes`（public，main + 78 tag 已同步）。
-- 进行中：参赛材料（提交材料/ 目录：清单、PPT 18 页、视频脚本、手册、APK）。远端 `ganbeigb/make-your-notes` 已建（public），main 与 78 个 tag 已推送；APK 已用新图标重出。
-- 未开始 / 已放弃：曾尝试把整套应用重写为纯原生 Android（View + SQLite，仓库 `make-your-notes-native`），因 UI 与稳定性问题在第 80 轮后停手，**用户已决定回归网页版**，原生版不再推进。
+- **版本：`v2.11.43`（APK versionCode 146）**，CHANGELOG 共 **138** 个版本；Git tag 共 138 个。
+- 仓库：`https://github.com/ganbeigb/make-your-notes`（public，main 已同步）。
+- Release：`https://github.com/ganbeigb/make-your-notes/releases/tag/v2.11.43`，附件 `MakeYourNotes-v2.11.43.apk`（约 20.8 MB）。
+  - 注意：tag `v2.11.43` 指向 `00f8916`（文档统一那一次），之后还有若干**纯文档/配图**提交；Release 附件是后续重建的包（含手机端配图的新内置手册），**代码 payload 与 tag 无功能差异**。
+- 已完成（近两周）：
+  - 安全加固 P0：默认只监听 `127.0.0.1`、Host/Origin/Sec-Fetch-Site/Content-Type 校验、安全响应头、Cookie 加固、崩溃态复位、老库 `allowLan` 迁移。
+  - 修回归：无 body 的 DELETE 曾被 415 打坏（v2.11.39 修复）；`Origin: null` 可清库（v2.11.40 修复）。
+  - 性能：API Key 改为启动时解密一次 + 内存缓存 + 失败显式报错（v2.11.41）。
+  - 文档：README 去重为单份、CHANGELOG 排版修正、安全自查报告（10 个问题 / 17 项自查）。
+  - 配图：`截图/` 9 张改为手机端实拍（CDP 设备模拟，390×844），项目文档与手册按竖图重排。
+  - 参赛材料：项目文档按通知重排（AI 六章改为附录 D~I）、PPT 重做 18 页、演示视频已录（4′28″ / 21.8 MB）、`参赛提交/` 与 zip 已成。
+- 进行中：无代码任务。剩签名字轮换（待决策）与 P2 优化。
+- 已放弃：原生 Android 重写版（`make-your-notes-native`），**用户已决定回归网页版，不要再提**。
 
 ## 三、已定决策
 
-1. 技术栈保持 `Node.js 原生 http 服务 + 原生 JS 前端 + KaTeX`，不引入构建工具与框架 —— 原因：双击 .bat 就能跑，作者自己维护成本最低。
-2. 数据存本机 JSON 文件（`server/data`），不引数据库 —— 原因：单用户、几千条量级，JSON 足够且方便备份。
-3. AI 只走 DeepSeek（可选中转地址），识图靠同一套 OpenAI 兼容接口 —— 原因：作者只有 DeepSeek 的 Key。
-4. 版本号 `x.y.z` + APK `versionCode` 单调递增，两者一起改 —— 原因：覆盖安装靠 versionCode 判断新旧。
-5. 更新记录只写「用户能感知的变化」，不写实现细节 —— 原因：CHANGELOG 是给人看的，不是代码注释。
-6. 图标使用作者提供的新图（青色圆角方 + 白色 M + 便签），已生成 web 与 Android 各尺寸 —— 原因：原 favicon 是内联 SVG 占位图。
-7. 版本号分三档（判定从严）：**新增独立页面 → 主版本**（唯一一次：手写笔记编辑器 = 2.0.0）；**开辟新能力类型 → 次版本**（只有 9 次：思维导图、符号键盘、AI 起草、接入智谱、SVG 配图、公式字段、学习笔记/导图导出、全屏画板、公式合集导出）；**其余全部 → 修订号**（含修复、手势与交互调整、既有功能改写、素材库扩充、小幅新增开关）。当前 `v2.9.9`。
-8. APK 走 GitHub Release 发布，不入库（`.gitignore` 排除 `*.apk`） —— 原因：单包 20 MB，附件形式更合适。
+1. 技术栈 `Node.js 原生 http 服务 + 原生 JS 前端 + KaTeX`，不引构建工具 / 框架 / 数据库 —— 双击 .bat 就能跑，作者维护成本最低。
+2. 数据存本机 JSON（`data/db.json` + `data/images/`），不引数据库 —— 单用户、几千条量级足够。
+3. AI 走 OpenAI 兼容接口，默认 DeepSeek，可切智谱（免费视觉模型用于零成本演示）。
+4. 版本号 `x.y.z` + APK `versionCode` 必须一起改、单调递增；覆盖安装靠 versionCode 判断新旧。
+5. 版本分档（判定从严）：**新增独立页面 → 主版本**；**开辟新能力类型 → 次版本**；其余 → 修订号。
+6. CHANGELOG 只写「用户能感知的变化」，每条必须来自真实改动，不凭印象编版本。
+7. APK 走 GitHub Release 发布，不入库（`.gitignore` 排除 `*.apk`）。
+8. **安全基线**：默认只绑 `127.0.0.1`；开「允许手机访问」才对外并自动生成 token；写请求校验 Origin（host:port 全等）与 `Sec-Fetch-Site`；`Origin: null` 一律拒绝；`/api/reset` 必须带 `{"confirm":"RESET"}`。
+9. **API Key**：DPAPI 加密存盘，启动解密一次放内存；解密失败必须显式报错，不许静默降级（手机端无 DPAPI，文案已区分）。
+10. **文档生成**：项目文档 / 说明手册 / 用户手册都由 `docs/*.py` 生成，改内容改脚本再重新生成，**不许只改 docx/pdf**。
+11. 文档配图默认手机端（`截图/` 9 张手机 + 1 张电脑二维码）；高宽比 > 1.3 的图自动用竖图版式（文档 7cm 宽、手册 62% 宽）。
+12. 对外口径：**手机为主、电脑为辅**；不提 iPhone，只说明「完整版暂不支持 iOS」；不演示未完善功能（元件 / 连线 / 芯片 / AI 自动配图）。
 
 ## 四、未决项
 
-- [x] ~~GitHub 远端~~ —— 已配：`https://github.com/ganbeigb/make-your-notes`（main + 78 个 tag 都已推送）。
-- [x] ~~APK 新图标~~ —— 已重出：`MakeYourNotes-v3.10.23.apk`（19.9 MB，versionCode 78），已解包核对 `res/mipmap-xxxhdpi-v4/ic_launcher.png` 为新图标。
-- [x] ~~GitHub Release~~ —— 已发：`https://github.com/ganbeigb/make-your-notes/releases/tag/v3.10.23`，附件 `MakeYourNotes-v2.9.9.apk`（20 878 472 字节）。
+- [ ] **签名轮换**：keystore 仍在仓库、口令写在 `build.ps1`；轮换后老用户需卸载重装 —— 等用户确认（是否有人已装旧版、能否先备份）。
+- [ ] P2-1 状态接口全量下发与全量落盘，数据多时卡顿（分页 / 增量）
+- [ ] P2-2 重新识别删 AI 条目重建，`categoryId` 丢失
+- [ ] P2-3 `zip.js` 无 CRC 校验、无解压上限、不支持 ZIP64
+- [ ] P2-4 工程化：无 package.json / LICENSE / CI，`build.ps1` 写死本机路径
+- [ ] 答辩准备（5 个必答问题：为什么不做云端 / 生成错了怎么办 / 与现成笔记应用的区别 / 团队怎么分工 / 下一步）
 
 ## 五、文件清单
 
 | 路径 | 说明 | 状态 |
 |---|---|---|
-| `D:\dshwork\课件知识点助手\public\app.js` | 前端主逻辑（视图、AI 调用、导出） | 现行 |
-| `D:\dshwork\课件知识点助手\public\draw.js` | 画图板 / 电路画布 | 现行 |
-| `D:\dshwork\课件知识点助手\public\symbols.js` | 41 个电路元件定义 | 现行 |
-| `D:\dshwork\课件知识点助手\public\styles.css` | 全部样式与设计变量 | 现行 |
-| `D:\dshwork\课件知识点助手\public\index.html` | 页面骨架 + 图标 link | 已改（新图标） |
-| `D:\dshwork\课件知识点助手\public\manifest.webmanifest` | PWA 图标与主题色 | 新增 |
-| `D:\dshwork\课件知识点助手\public\icon-192.png` / `icon-512.png` / `favicon*.png` / `apple-touch-icon.png` | 新图标各尺寸 | 新增 |
-| `D:\dshwork\课件知识点助手\assets\icon-512.png` | 图标原件（512） | 新增 |
-| `D:\dshwork\课件知识点助手\server\server.js` | 后端：静态服务、上传、AI 代理、备份 | 现行 |
-| `D:\dshwork\课件知识点助手\android\` | 手机本地版外壳与打包脚本 | 现行 |
-| `D:\dshwork\课件知识点助手\README.md` | 使用说明（更新记录已改为摘要 + 指向 CHANGELOG） | 已改 |
-| `D:\dshwork\课件知识点助手\CHANGELOG.md` | 78 个版本的完整更新日志 | 新增 |
-| `D:\dshwork\课件知识点助手\MakeYourNotes-v3.10.23.apk` | 手机本地版安装包（新图标，19.9 MB，未入库） | 已重出 |
-| `D:\dshwork\课件知识点助手\CHANGELOG.md` | 78 个版本，三段式编号 + 改号对照 | 已重写 |
-| `D:\dshwork\课件知识点助手\docs\项目文档-MakeYourNotes.docx` | 参赛项目文档（14 章 + 3 附录） | 已生成 |
-| `D:\dshwork\课件知识点助手\docs\build_doc.py` | 生成上述文档的 python-docx 脚本 | 现行 |
-| `D:\dshwork\课件知识点助手\handoff\web-version-handoff.md` | 本文件 | 已更新 |
+| `server/server.js` | 后端：路由、AI 代理、上传、导出、备份、安全守卫（约 121 KB） | 现行 |
+| `server/store.js` | JSON 存储、默认设置、老库迁移、API Key 缓存 | 现行 |
+| `server/deepseek.js` | 模型调用、系统提示词、降级重试、用量统计 | 现行 |
+| `server/secret.js` | DPAPI 加解密（失败降级为本地编码并告警） | 现行 |
+| `server/zip.js` | 备份打包 / 解包 | 现行（缺 CRC/上限，P2） |
+| `public/app.js` | 前端主逻辑（视图、交互、导出，约 176 KB） | 现行 |
+| `public/draw.js` | 画图板（约 95 KB） | 现行 |
+| `public/styles.css` | 全部样式与设计变量 | 现行 |
+| `public/help-pc.html` / `help-phone.html` | 内置用户手册（由脚本生成，打进 APK） | 现行 |
+| `android/` | WebView 壳 + `build.ps1` 打包脚本（versionCode 146） | 现行 |
+| `docs/build_doc.py` | 项目文档生成脚本（17 个一级标题，AI 章节在附录 D~I） | 现行 |
+| `docs/build_user_manual_html.py` / `split_manual.py` / `build_help.py` | 用户手册 HTML → 双版 PDF → 内置帮助页 | 现行 |
+| `docs/build_manual.py` | 项目说明手册生成脚本 | 现行 |
+| `docs/security_selfcheck.cjs` | 安全 + 增删回归自查（17 项，可移植） | 现行 |
+| `docs/test_math.cjs` / `test_math_corpus.cjs` | 公式渲染回归（42 + 96 项） | 现行 |
+| `截图/` | 10 张配图（9 张手机端 + 1 张电脑二维码） | 新增 |
+| `提交材料/` | 参赛材料工作区（清单、文档、PPT、视频、手册、APK） | 现行 |
+| `参赛提交/` + `参赛提交-MakeYourNotes.zip` | **最终提交版**（四项材料 + 索引，约 47 MB） | 新增 |
+| `MakeYourNotes-v2.11.43.apk` | 安装包（21.3 MB，未入库） | 现行 |
+| `CHANGELOG.md` | 138 个版本完整记录 | 已重写 |
+| `handoff/web-version-handoff.md` | 本文件 | 已更新（2026-11-29） |
 
 ## 六、约束与红线
 
-- 格式：中文注释与文案；不改动 `public/vendor/` 里的第三方 KaTeX。
-- 不可编造：CHANGELOG 里每条必须来自 README 原有记录，不得凭印象新增版本。
-- 用户拒绝过：继续推进原生 Android 版本（`make-your-notes-native`），不要再主动提起或继续开发。
-- 数据：`server/data` 与图片是用户真实数据，本地测试不要覆盖。
+- 格式：中文注释与文案；不改 `public/vendor/` 第三方资源。
+- 不可编造：CHANGELOG 每条必须对应真实提交；不自称“已实测”未实测的内容（无真机/浏览器验证就说明是静态改动）。
+- 数据：`data/` 与用户图片是真实数据，本地测试用临时 `APP_DATA_DIR`，不要覆盖。
+- 用户明确拒绝过：继续推进原生 Android 版，不要再提。
+- 安全相关改动后必须跑 `node docs/security_selfcheck.cjs`（17 项）与两个公式用例（138 项）。
+- 写请求相关改动的已知坑：**无 body 的 DELETE 不能要求 Content-Type**（v2.11.39 回归就是这里）。
 
-## 六之二、参赛材料（杭电第二届 AIGC 应用创新大赛）
+## 六之二、参赛材料（杭电第二届 AIGC 应用创新大赛 · 赛题一）
 
-- 需要交：项目文档(Word)、演示视频(MP4 ≤5 分钟 / ≤100MB)、方案 PPT(≤20 页)、可选附加材料。
-- 已做：项目文档 docs\项目文档-MakeYourNotes.docx；附加材料用仓库链接与 Releases 里的 APK。
-- 待填：赛题（附件一选哪一条）、团队名称与分工、指导教师、提交日期 —— 文档内是【待填】占位。
-- 待做：方案 PPT、5 分钟录屏脚本与成片。
-- 约定：文档内容有实质改动时，改 docs\build_doc.py 再重新生成 docx，不要单独改 docx。
+- 官方要求：① 项目文档(Word) ② 演示视频(MP4 ≤5 分钟 / ≤100MB) ③ 方案 PPT(≤20 页) ④ 可选附加材料。
+- 已交付（`参赛提交/`，可直接上传）：
+  - `1-项目文档/` 项目文档 docx（23 页，附录 D~I 为 AI 工具使用 / 完整 Prompt / 开发过程 / 迭代 / 测试 / 人工核查）+ PDF
+  - `2-项目演示视频/` `项目演示视频-MakeYourNotes.mp4`（4′28″，21.8 MB）
+  - `3-项目方案/` PPT 18 页（墨绿+米白，一页一观点）+ PDF 预览
+  - `4-附加材料/` APK、代码仓库与运行说明、安全自查报告、两版用户手册
+  - `00-提交材料索引.md` 逐条对照通知，标明每项要求落在哪一章/哪一页
+- 约定：文档内容有实质改动 → 改 `docs/build_doc.py` → 重新生成 docx 与 PDF → 同步到 `参赛提交/` → 重打 zip。
+- 已确认：无指导老师；团队为黄伟嘉、李心成、蒋天俊、金禹含。
 
 ## 七、下一步
-- 待用户提供团队信息后填入项目文档首页与 PPT 第 18 页
-- 按 `提交材料/03-演示视频/演示视频脚本.md` 录制 5 分钟内视频（电脑+手机）
-- 可选：做「演示模式」示例数据，便于评审无 Key 体验
+
+1. **无待办阻塞提交**：`参赛提交-MakeYourNotes.zip`（46.9 MB）可直接上传；若平台要改名，改文件名即可。
+2. 待用户拍板：是否需要签名轮换（会要求已安装用户卸载重装）。
+3. 时间允许时再做 P2-1（分页/增量）与答辩演练。
+4. 每次再改代码或文档，回来更新本文件「二」与「七」，并同步 `参赛提交/`。
