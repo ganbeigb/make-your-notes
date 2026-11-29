@@ -50,9 +50,22 @@ def fig(name, caption, cls=""):
     # 电脑版：优先用 截图/电脑版 的同名图，统一宽版式
     # 手机版：竖屏截图（高宽比 > 1.3）自动用 phone 版式
     if MODE == "pc":
-        if not os.path.exists(os.path.join(SHOT, name)):
-            SHOT_FALLBACK = os.path.join(ROOT, "截图", name)
-        cls = "wide"
+        if os.path.exists(os.path.join(SHOT, name)):
+            cls = "wide"
+        else:
+            # 电脑版目录里没有这张图（比如「手机端界面」），回落到手机截图，
+            # 竖图仍用窄版式，避免一张手机图占满整页
+            cls = "wide"
+            try:
+                from PIL import Image as _Img
+                _p = os.path.join(ROOT, "截图", name)
+                if os.path.exists(_p):
+                    with _Img.open(_p) as _im:
+                        _w, _h = _im.size
+                    if _h / max(1, _w) > 1.3:
+                        cls = "phone"
+            except Exception:
+                pass
     else:
         try:
             from PIL import Image as _Img

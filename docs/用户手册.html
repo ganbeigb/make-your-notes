@@ -80,7 +80,7 @@ figcaption { font-size: 8.6pt; color: #6e7670; margin-top: 1.6mm; }
 <table><colgroup><col style="width:26%"><col style="width:74%"></colgroup><thead><tr><th>设置项</th><th>怎么填</th></tr></thead><tbody><tr><td>供应商 / 接口地址</td><td>默认 DeepSeek（https://api.deepseek.com）。用中转或本地模型时改成对方地址</td></tr><tr><td>API Key</td><td>见 3.1 的获取步骤；粘进来后点「测试」确认连通</td></tr><tr><td>识别模型（要能读图）</td><td>默认已填好；换模型时这里必须选能看图的模型，否则识别会报错</td></tr><tr><td>文字模型（整理/改稿/起草）</td><td>纯文本模型即可，默认 deepseek-chat</td></tr><tr><td>并发数</td><td>一次同时识别几页。默认 1~2 即可；免费模型建议设 1，避免触发限流</td></tr><tr><td>推理等级</td><td>关闭 / 低 / 高 / 最大。越高越慢越贵，一般「低」够用</td></tr></tbody></table>
 <p>没有 API Key 也能先体验：设置里打开「演示模式」，识别会返回示例数据，不消耗额度。</p>
 <h1>四、建科目与分类标准</h1>
-<figure class="phone"><img src="../截图/08-新建科目.png" alt=""><figcaption>图 1  左上角「+」新建科目，可顺手写下分类标准</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/08-新建科目.png" alt=""><figcaption>图 1  左上角「+」新建科目，可顺手写下分类标准</figcaption></figure>
 <p>一个科目 = 一门课。建的时候可以填「你希望怎么分类」，例如：「按 电路 / 模电 / 数电 三大块分；公式题单独归到「计算」；不要出现「其他」。」这句话会在「自动整理」时交给模型，所以写得越具体，整理结果越合你意。留空也能用，之后随时在科目里改。</p>
 <h1>五、上传课件并识别</h1>
 <h2>5.1 三种上传方式</h2>
@@ -90,22 +90,22 @@ figcaption { font-size: 8.6pt; color: #6e7670; margin-top: 1.6mm; }
 <p>上传后程序逐页调用模型：先转录整页文字，再抽 1~4 条知识点（每条带原文片段），最后补充拓展内容。右下角会显示「后台识别中 3 / 12」的进度；关掉浏览器也不影响，回到页面结果已经在了。</p>
 <p>识别失败的页面会在卡片上直接写原因（例如 Key 不匹配、限流、模型不支持图片）。开了「严格校对」的话，模型会拿原图再比对一次草稿，只改字符级差异，更准但更慢更贵。</p>
 <h1>六、看知识点</h1>
-<figure class="phone"><img src="../截图/02-知识点.png" alt=""><figcaption>图 2  「知识点」标签页：卡片式列出，带公式、重要度与来源页</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/02-知识点.png" alt=""><figcaption>图 2  「知识点」标签页：卡片式列出，带公式、重要度与来源页</figcaption></figure>
 <p>每张卡片显示：标题、正文前几行、公式（有的话）、标签、重要度圆点、来自第几页。卡片太长会自动折叠，折叠行数可以在设置里改（-1 不折叠、0 只看标题）。</p>
 <h2>6.1 详情页</h2>
-<figure class="phone"><img src="../截图/03-页面详情.png" alt=""><figcaption>图 3  详情页：正文与公式在上，原文片段在下，可一键跳回原页</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/03-页面详情.png" alt=""><figcaption>图 3  详情页：正文与公式在上，原文片段在下，可一键跳回原页</figcaption></figure>
 <p>点卡片进入详情。这里能看到完整正文、公式（可放大）、原文片段、标签、重要度，以及「跳转原文」直接看那页课件。</p>
 <h2>6.2 让 AI 改这一条</h2>
-<figure class="phone"><img src="../截图/05-按需修改.png" alt=""><figcaption>图 4  写一句要求，AI 带着本页原文改写；改完可以撤销</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/05-按需修改.png" alt=""><figcaption>图 4  写一句要求，AI 带着本页原文改写；改完可以撤销</figcaption></figure>
 <p>在详情页写一句要求，例如「把解释压到两行」「补一个数值例子」「把推导补上」，AI 会结合本页原文重写这一条。改完保留旧版本，弹窗里可以「撤销」。如果不希望公式被改动，设置或编辑器里的「保留原公式」打开即可。</p>
 <h1>七、自动整理目录</h1>
-<figure class="phone"><img src="../截图/04-自动分类.png" alt=""><figcaption>图 5  按你的标准自动归入 2~3 层目录，不满意可重新整理</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/04-自动分类.png" alt=""><figcaption>图 5  按你的标准自动归入 2~3 层目录，不满意可重新整理</figcaption></figure>
 <p>点「自动整理」，程序把当前科目的全部知识点（连同你的分类标准）交给模型，由它给出归类方案，可建 2~3 层目录。整理结果不满意就再点一次；也可以手动把条目拖到别的分类，或改名、删分类。</p>
 <h1>八、分类视图与思维导图</h1>
-<figure class="phone"><img src="../截图/09-分类导图.png" alt=""><figcaption>图 6  分类页可切换「列表 / 导图」，导图能缩放拖动</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/09-分类导图.png" alt=""><figcaption>图 6  分类页可切换「列表 / 导图」，导图能缩放拖动</figcaption></figure>
 <p>「分类」标签页默认按目录列出；点右上角「导图」切换成树状导图，支持双指缩放、拖动、点节点跳到该知识点。导图可以导出成 PNG 或 SVG 放进 PPT。</p>
 <h1>九、手写笔记与符号键盘</h1>
-<figure class="phone"><img src="../截图/10-符号键盘.png" alt=""><figcaption>图 7  手动新建的笔记可以用符号键盘快速输入数学符号</figcaption></figure>
+<figure class="wide"><img src="../截图/电脑版/10-符号键盘.png" alt=""><figcaption>图 7  手动新建的笔记可以用符号键盘快速输入数学符号</figcaption></figure>
 <p>除了从课件里提取，也可以「+ 新建笔记」自己写：标题、正文、公式三块，正文支持 LaTeX 实时预览。输入框聚焦时用符号键盘点选 μ、∂、∑ 这类符号，会插到光标处。手动笔记可以挂在某一页课件下，也可以只属于科目。</p>
 <h1>十、画板与电路图</h1>
 <p>详情页「配图」栏里点「✎ 画配图」进入画板：画笔、常用图形、文字、40 个电子元件、连线、自定义芯片都在这里。画完插进当前笔记，随笔记一起保存与导出。</p>
