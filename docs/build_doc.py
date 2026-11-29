@@ -86,6 +86,81 @@ def fix_tables_no_split(doc):
                 trPr.append(OxmlElement("w:cantSplit"))
             if idx == 0 and trPr.find(qn("w:tblHeader")) is None:
                 trPr.append(OxmlElement("w:tblHeader"))
+def normalize_fonts(doc):
+    """把所有文字统一成中文字体；等宽字体（代码块）保持原样，但中文回落到中文字体"""
+    from docx.oxml.ns import qn
+
+    CN = CN_FONT
+    MONO = ("Consolas", "Courier New", "Menlo", "Monaco", "monospace")
+
+    # ① 文档默认字体：不用主题字体
+    dd = doc.styles.element.find(qn("w:docDefaults"))
+    if dd is not None:
+        rpr = dd.find(qn("w:rPrDefault"))
+        if rpr is not None:
+            rp = rpr.find(qn("w:rPr"))
+            if rp is not None:
+                rf = rp.find(qn("w:rFonts"))
+                if rf is None:
+                    rf = rp.makeelement(qn("w:rFonts"), {})
+                    rp.insert(0, rf)
+                for a in ("w:asciiTheme", "w:eastAsiaTheme", "w:hAnsiTheme", "w:cstheme"):
+                    if rf.get(qn(a)) is not None:
+                        del rf.attrib[qn(a)]
+                rf.set(qn("w:ascii"), CN)
+                rf.set(qn("w:hAnsi"), CN)
+                rf.set(qn("w:eastAsia"), CN)
+                rf.set(qn("w:cs"), CN)
+
+    # ② 样式层面统一
+    for st in doc.styles:
+        try:
+            rpr = st.element.get_or_add_rPr()
+        except Exception:
+            continue
+        rf = rpr.find(qn("w:rFonts"))
+        if rf is None:
+            rf = rpr.makeelement(qn("w:rFonts"), {})
+            rpr.insert(0, rf)
+        cur = (rf.get(qn("w:ascii")) or "")
+        if cur in MONO:
+            continue
+        for a in ("w:asciiTheme", "w:eastAsiaTheme", "w:hAnsiTheme", "w:cstheme"):
+            if rf.get(qn(a)) is not None:
+                del rf.attrib[qn(a)]
+        rf.set(qn("w:ascii"), CN)
+        rf.set(qn("w:hAnsi"), CN)
+        rf.set(qn("w:eastAsia"), CN)
+        rf.set(qn("w:cs"), CN)
+
+    # ③ 逐个 run 兜底
+    def fix_runs(paras):
+        for p in paras:
+            for r in p.runs:
+                rpr = r._r.get_or_add_rPr()
+                rf = rpr.find(qn("w:rFonts"))
+                if rf is None:
+                    rf = rpr.makeelement(qn("w:rFonts"), {})
+                    rpr.insert(0, rf)
+                latin = (rf.get(qn("w:ascii")) or r.font.name or "")
+                if latin in MONO:
+                    rf.set(qn("w:eastAsia"), CN)  # 代码里的中文也用中文字体，避免方块
+                    continue
+                for a in ("w:asciiTheme", "w:eastAsiaTheme", "w:hAnsiTheme", "w:cstheme"):
+                    if rf.get(qn(a)) is not None:
+                        del rf.attrib[qn(a)]
+                rf.set(qn("w:ascii"), CN)
+                rf.set(qn("w:hAnsi"), CN)
+                rf.set(qn("w:eastAsia"), CN)
+                rf.set(qn("w:cs"), CN)
+
+    fix_runs(doc.paragraphs)
+    for t in doc.tables:
+        for row in t.rows:
+            for cell in row.cells:
+                fix_runs(cell.paragraphs)
+
+
 def table(doc, rows, widths=None, header=True, size=9.5):
     t = doc.add_table(rows=0, cols=len(rows[0]))
     t.style = "Table Grid"
@@ -441,6 +516,7 @@ bullet(doc, "改写留痕：AI 改写保留旧版本，可一键撤销回改前�
 bullet(doc, "成本核查：用量面板按天/用途/科目统计 token 与费用，可按预算决定是否继续批量识别。")
 
 fix_tables_no_split(doc)
+normalize_fonts(doc)
 doc.save(OUT)
 print("saved:", OUT, os.path.getsize(OUT), "bytes")
 
