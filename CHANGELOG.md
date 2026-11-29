@@ -1,6 +1,6 @@
 # 更新日志
 
-Make Your Notes 网页版（含手机本地版 APK）的全部版本记录，共 132 个版本，当前 `v2.11.37`（回退包 v2.11.7/110）。
+Make Your Notes 网页版（含手机本地版 APK）的全部版本记录，共 133 个版本，当前 `v2.11.38`（回退包 v2.11.7/110）。
 
 ## 版本号规则
 
@@ -101,6 +101,16 @@ Make Your Notes 网页版（含手机本地版 APK）的全部版本记录，共
 
 ---
 
+## v2.11.38（versionCode 141） · 安全加固（P0）
+
+按安全自查结论做的一轮基线加固，全部可复现验证：
+- **默认只监听 127.0.0.1**：桌面版不再一启动就暴露在局域网；开关「允许手机访问」时才绑定对外地址，并自动生成访问凭证 token（不再允许空 token）。
+- **Host / Origin 校验**：非白名单 Host（DNS rebinding）与跨站 Origin 一律 403。
+- **写请求强制 application/json**：非 JSON 的 POST/PATCH 直接 415，借浏览器预检挡掉跨站表单与 text/plain 走私。
+- **安全响应头**：CSP、X-Content-Type-Options、X-Frame-Options、Referrer-Policy、Cross-Origin-Resource-Policy。
+- **Cookie 加固**：SameSite=Strict（https 时自动加 Secure）。
+- **启动时重置卡住的识别页**：上次异常退出导致 status=running 的页统一改为 error，可重新识别。
+- 自查脚本：`提交材料/05-附加材料/安全自查报告.md`（7 项全部 PASS）。
 ## v2.11.37（versionCode 140） · 修订·修复与小改动
 
 - APK 内置用户手册同步到 v2.11.36 内容：新增「AI 排版」「练习题」「画图板新增能力」三章（电脑版 16 页 / 手机版 14 页）；

@@ -34,7 +34,7 @@ const DEFAULT_SETTINGS = {
   autoExtract: true,
   autoOrganize: false,
   mock: false,
-  allowLan: true,
+  allowLan: false,
   shareToken: '',
 };
 

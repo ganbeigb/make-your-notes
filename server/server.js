@@ -29,7 +29,10 @@ const { zip, unzip } = require('./zip');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_BODY = 80 * 1024 * 1024;
 const EMBEDDED = process.env.APP_EMBEDDED === '1';
-const HOST = process.env.HOST || (EMBEDDED ? '127.0.0.1' : '0.0.0.0');
+const HOST = process.env.HOST || '127.0.0.1';
+const LAN_HOST = '0.0.0.0';
+let HTTP_SERVER = null;
+let rebindToLan = null;
 const PID_FILE = path.join(store.DATA_DIR, 'server.pid');
 let activePort = Number(process.env.PORT) || 8713;
 const MIME = {
@@ -49,6 +52,90 @@ const MIME = {
 /* ------------------------------------------------------------------ */
 /* 工具                                                                */
 /* ------------------------------------------------------------------ */
+
+/* ---------------- 安全基线（P0） ---------------- */
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; " +
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+};
+
+/** 给所有响应补安全头（包一层 writeHead，覆盖 JSON / 静态 / 404 / 403） */
+function harden(res) {
+  if (res.__hardened) return;
+  res.__hardened = true;
+  const orig = res.writeHead.bind(res);
+  res.writeHead = function patchedWriteHead(status, a, b) {
+    let headers = {};
+    if (typeof a === 'string') headers = b || {};
+    else if (a && typeof a === 'object') headers = a;
+    for (const k of Object.keys(SECURITY_HEADERS)) {
+      if (!headers[k]) headers[k] = SECURITY_HEADERS[k];
+    }
+    if (typeof a === 'string') return orig(status, a, headers);
+    return orig(status, headers);
+  };
+}
+
+/** Host/Origin 白名单：只允许本机名与网卡地址，挡住 DNS rebinding 与跨站写 */
+function allowedHostNames() {
+  const set = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+  try {
+    const nics = os.networkInterfaces();
+    for (const list of Object.values(nics)) {
+      for (const ni of list || []) {
+        if (ni && ni.address) set.add(ni.address.toLowerCase());
+      }
+    }
+  } catch {}
+  return set;
+}
+
+const HOST_OK = allowedHostNames();
+
+function hostOf(value) {
+  if (!value) return '';
+  let v = String(value).trim().toLowerCase();
+  if (v.startsWith('[')) {
+    const end = v.indexOf(']');
+    return end > 0 ? v.slice(0, end + 1) : v;
+  }
+  return v.split(':')[0];
+}
+
+/** 返回 null 表示放行，否则返回要回给客户端的错误 */
+function guardRequest(req) {
+  const host = hostOf(req.headers.host);
+  if (host && !HOST_OK.has(host)) {
+    return { status: 403, message: '拒绝访问：Host 不在白名单' };
+  }
+  const origin = req.headers.origin;
+  if (origin && origin !== 'null') {
+    let oh = '';
+    try {
+      oh = new URL(origin).hostname.toLowerCase();
+    } catch {
+      return { status: 403, message: '拒绝访问：Origin 非法' };
+    }
+    if (!HOST_OK.has(oh)) return { status: 403, message: '拒绝访问：Origin 不在白名单' };
+  }
+  const m = (req.method || 'GET').toUpperCase();
+  if (m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS') {
+    const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const ok = ct === 'application/json' || ct === 'application/zip';
+    if (!ok) {
+      // 借 Content-Type 让浏览器必须走 preflight，跨站表单/文本请求挡在门外
+      return { status: 415, message: '请求类型不被接受：请使用 application/json' };
+    }
+  }
+  return null;
+}
 
 function send(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -130,7 +217,7 @@ function allowRequest(req, res, url) {
     const clean = new URL(url);
     clean.searchParams.delete('k');
     res.writeHead(302, {
-      'Set-Cookie': `cn_key=${token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`,
+      'Set-Cookie': `cn_key=${token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict${req && (req.socket && req.socket.encrypted) ? '; Secure' : ''}`,
       Location: clean.pathname + (clean.search || ''),
     });
     res.end();
@@ -623,7 +710,15 @@ async function handleSettings(req, res) {
   if (typeof body.autoExtract === 'boolean') db.settings.autoExtract = body.autoExtract;
   if (typeof body.autoOrganize === 'boolean') db.settings.autoOrganize = body.autoOrganize;
   if (typeof body.mock === 'boolean') db.settings.mock = body.mock;
-  if (typeof body.allowLan === 'boolean') db.settings.allowLan = body.allowLan;
+  if (typeof body.allowLan === 'boolean') {
+    db.settings.allowLan = body.allowLan;
+    if (body.allowLan) {
+      if (!db.settings.shareToken) {
+        db.settings.shareToken = crypto.randomBytes(9).toString('base64url');
+      }
+    }
+    if (typeof rebindToLan === 'function') setTimeout(() => rebindToLan(body.allowLan), 50);
+  }
   if (typeof body.onboarded === 'boolean') db.settings.onboarded = body.onboarded;
   if (typeof body.subFrac === 'boolean') db.settings.subFrac = body.subFrac;
   if (typeof body.sortMode === 'string' && ['page', 'importance', 'created', 'updated'].includes(body.sortMode)) {
@@ -2903,10 +2998,32 @@ function serveMedia(res, name) {
 /* 路由                                                                */
 /* ------------------------------------------------------------------ */
 
+function resetStuckSlides() {
+  try {
+    const db = store.get();
+    let n = 0;
+    for (const s of db.slides || []) {
+      if (s && s.status === 'running') {
+        s.status = 'error';
+        s.error = '上次运行中断，请重新识别';
+        n++;
+      }
+    }
+    if (n) {
+      store.save();
+      console.log('  已重置 ' + n + ' 页中断的识别任务');
+    }
+  } catch {}
+}
+
 async function route(req, res) {
+  harden(res);
   const url = new URL(req.url, 'http://127.0.0.1');
   const p = url.pathname;
   const m = req.method;
+
+  const denied = guardRequest(req);
+  if (denied) return send(res, denied.status, { error: denied.message });
 
   if (!allowRequest(req, res, url)) return;
 
@@ -3029,6 +3146,12 @@ process.on('SIGTERM', () => {
 
 function start(port, attempt = 0) {
   store.init();
+  const db = store.get();
+  if (db.settings.allowLan && !db.settings.shareToken) {
+    db.settings.shareToken = crypto.randomBytes(9).toString('base64url');
+    store.save();
+    console.log('  已为局域网访问生成访问凭证 token');
+  }
 
   // 已有实例在跑就直接退出，避免后台重复启动占端口（手机端不适用：PID 可能被系统复用）
   if (!EMBEDDED && attempt === 0 && fs.existsSync(PID_FILE)) {
@@ -3057,14 +3180,27 @@ function start(port, attempt = 0) {
     process.exit(1);
   });
 
-  server.listen(port, HOST, () => {
+  HTTP_SERVER = server;
+  rebindToLan = (allow) => {
+    const want = allow ? LAN_HOST : HOST;
+    if (!HTTP_SERVER || !HTTP_SERVER.listening) return;
+    try {
+      HTTP_SERVER.close(() => {
+        HTTP_SERVER.listen(activePort || port, want, () => {
+          console.log('  监听地址已切换为 ' + want);
+        });
+      });
+    } catch {}
+  };
+
+  server.listen(port, db.settings && db.settings.allowLan ? LAN_HOST : HOST, () => {
+    resetStuckSlides();
     activePort = port;
     try {
       fs.writeFileSync(PID_FILE, String(process.pid));
     } catch {}
 
     const local = `http://127.0.0.1:${port}`;
-    const db = store.get();
     const lan = `http://${lanAddress()}:${port}`;
     const phoneUrl = `${lan}/?k=${db.settings.shareToken}`;
 
