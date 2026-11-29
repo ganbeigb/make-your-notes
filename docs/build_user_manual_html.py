@@ -5,7 +5,9 @@ import html as H
 
 ROOT = r"D:\dshwork\课件知识点助手"
 OUT_HTML = os.path.join(ROOT, "docs", "用户手册.html")
-SHOT = os.path.join(ROOT, "截图")
+MODE = os.environ.get("MANUAL_MODE", "phone").strip().lower()
+SHOT = os.path.join(ROOT, "截图", "电脑版") if MODE == "pc" else os.path.join(ROOT, "截图")
+SHOT_REL = "截图/电脑版" if MODE == "pc" else "截图"
 
 parts = []
 
@@ -45,22 +47,32 @@ def table(rows, widths):
 
 
 def fig(name, caption, cls=""):
-    # 手机竖屏截图（高宽比 > 1.3）自动用 phone 版式
-    try:
-        from PIL import Image as _Img
-        _p = os.path.join(SHOT, name)
-        if os.path.exists(_p):
-            with _Img.open(_p) as _im:
-                _w, _h = _im.size
-            if _h / max(1, _w) > 1.3:
-                cls = "phone"
-    except Exception:
-        pass
+    # 电脑版：优先用 截图/电脑版 的同名图，统一宽版式
+    # 手机版：竖屏截图（高宽比 > 1.3）自动用 phone 版式
+    if MODE == "pc":
+        if not os.path.exists(os.path.join(SHOT, name)):
+            SHOT_FALLBACK = os.path.join(ROOT, "截图", name)
+        cls = "wide"
+    else:
+        try:
+            from PIL import Image as _Img
+            _p = os.path.join(SHOT, name)
+            if os.path.exists(_p):
+                with _Img.open(_p) as _im:
+                    _w, _h = _im.size
+                if _h / max(1, _w) > 1.3:
+                    cls = "phone"
+        except Exception:
+            pass
     path = os.path.join(SHOT, name)
+    rel = SHOT_REL
+    if not os.path.exists(path):
+        path = os.path.join(ROOT, "截图", name)
+        rel = "截图"
     if not os.path.exists(path):
         return
-    parts.append('<figure class="%s"><img src="../截图/%s" alt=""><figcaption>%s</figcaption></figure>'
-                 % (cls, esc(name), esc(caption)))
+    parts.append('<figure class="%s"><img src="../%s/%s" alt=""><figcaption>%s</figcaption></figure>'
+                 % (cls, rel, esc(name), esc(caption)))
 
 
 # ---------------- 封面 ----------------

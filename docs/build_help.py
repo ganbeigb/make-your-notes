@@ -25,12 +25,16 @@ img_cache = {}
 
 
 def img_data(src):
-    name = os.path.basename(unquote(src or ""))
-    if name in img_cache:
-        return img_cache[name]
-    path = os.path.join(SHOT, name)
+    rel = unquote(src or "")
+    name = os.path.basename(rel)
+    path = os.path.normpath(os.path.join(ROOT, "docs", rel))
     if not os.path.exists(path):
-        img_cache[name] = None
+        path = os.path.join(SHOT, name)
+    key = path
+    if key in img_cache:
+        return img_cache[key]
+    if not os.path.exists(path):
+        img_cache[key] = None
         return None
     im = Image.open(path).convert("RGB")
     if im.width > 900:
@@ -38,7 +42,7 @@ def img_data(src):
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=82, optimize=True)
     data = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
-    img_cache[name] = data
+    img_cache[key] = data
     return data
 
 
